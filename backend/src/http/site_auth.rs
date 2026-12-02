@@ -7,7 +7,7 @@ use axum::{
     routing::{get, post},
 };
 use openidconnect::reqwest::Url;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::{AppState, error::ApiError};
 use crate::identity::{self, Account, Provider};
@@ -19,6 +19,7 @@ pub(super) fn routes() -> Router<AppState> {
         .route("/api/auth/session", get(session))
         .route("/api/auth/login", get(login))
         .route("/api/auth/register", get(register))
+        .route("/api/auth/profile", get(profile))
         .route("/api/auth/logout", post(logout))
         .route("/api/compose-auth/session", get(session))
         .route("/api/compose-auth/login", get(compose_login))
@@ -43,15 +44,24 @@ pub(super) async fn require_account(
 }
 
 async fn session(State(state): State<AppState>, headers: HeaderMap) -> Result<Response, ApiError> {
+    #[derive(Serialize)]
+    struct SessionView {
+        authenticated: bool,
+        enabled: bool,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        username: Option<String>,
+    }
+
     let configured = state.identity.as_deref();
-    let authenticated = match configured {
-        Some(provider) => account(&state, provider, &headers).await?.is_some(),
-        None => false,
+    let user = match configured {
+        Some(provider) => account(&state, provider, &headers).await?,
+        None => None,
     };
-    Ok(uncached(Json(serde_json::json!({
-        "enabled": configured.is_some(),
-        "authenticated": authenticated,
-    }))))
+    Ok(uncached(Json(SessionView {
+        authenticated: user.is_some(),
+        enabled: configured.is_some(),
+        username: user.and_then(|user| user.username),
+    })))
 }
 
 #[derive(Deserialize)]
@@ -71,6 +81,11 @@ async fn register(
     Query(query): Query<Entry>,
 ) -> Result<Response, ApiError> {
     start(&state, query.return_to.as_deref().unwrap_or("/"), true).await
+}
+
+async fn profile(State(state): State<AppState>) -> Result<Response, ApiError> {
+    let url = provider(&state)?.account_url();
+    Ok(uncached(Redirect::to(url.as_str())))
 }
 
 async fn compose_login(State(state): State<AppState>) -> Result<Response, ApiError> {

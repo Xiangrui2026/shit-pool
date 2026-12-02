@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom, timeout } from 'rxjs';
 
 type State = 'checking' | 'signed-in' | 'signed-out' | 'unavailable';
@@ -7,15 +7,19 @@ type State = 'checking' | 'signed-in' | 'signed-out' | 'unavailable';
 interface Session {
   enabled: boolean;
   authenticated: boolean;
+  username?: string;
 }
 
 @Injectable({ providedIn: 'root' })
 export class SiteAuth {
   private readonly http = inject(HttpClient);
-  private readonly current = signal<State>('checking');
+  private readonly current = signal<{ state: State; username?: string }>({ state: 'checking' });
   private pending: Promise<boolean> | undefined;
 
-  readonly state = this.current.asReadonly();
+  readonly state = computed(() => this.current().state);
+  readonly username = computed(() => this.current().username);
+  readonly profileUrl = '/api/auth/profile';
+
   entry(action: 'login' | 'register', returnTo: string): string {
     return `/api/auth/${action}?return_to=${encodeURIComponent(returnTo)}`;
   }
@@ -26,7 +30,7 @@ export class SiteAuth {
   }
 
   expire(): void {
-    this.current.set('signed-out');
+    this.current.set({ state: 'signed-out' });
   }
 
   async logout(): Promise<void> {
@@ -35,15 +39,18 @@ export class SiteAuth {
   }
 
   private async load(): Promise<boolean> {
+    const previous = this.current();
     try {
       const session = await firstValueFrom(
         this.http.get<Session>('/api/auth/session').pipe(timeout(6000)),
       );
-      this.current.set(!session.enabled ? 'unavailable' : session.authenticated ? 'signed-in' : 'signed-out');
-      return session.authenticated;
+      if (this.current() === previous) {
+        const state = !session.enabled ? 'unavailable' : session.authenticated ? 'signed-in' : 'signed-out';
+        this.current.set({ state, username: state === 'signed-in' ? session.username : undefined });
+      }
     } catch {
-      this.current.set('unavailable');
-      return false;
+      if (this.current() === previous) this.current.set({ state: 'unavailable' });
     }
+    return this.state() === 'signed-in';
   }
 }

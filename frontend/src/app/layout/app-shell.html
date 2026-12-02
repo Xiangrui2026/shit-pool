@@ -13,21 +13,39 @@
       <a routerLink="/feedback" routerLinkActive="active" ariaCurrentWhenActive="page">反馈</a>
       <a routerLink="/about" routerLinkActive="active" ariaCurrentWhenActive="page">关于</a>
     </nav>
-    <nav class="masthead-account" aria-label="账号">
+    <div class="masthead-account">
       @switch (auth.state()) {
         @case ('signed-in') {
-          <span>已登录</span>
-          <button type="button" [disabled]="loggingOut()" (click)="logout()">{{ loggingOut() ? '退出中…' : '退出登录' }}</button>
+          <details class="account-menu" #accountMenu>
+            <summary class="account-trigger">
+              <span class="account-avatar" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                  <circle cx="12" cy="8" r="3.25" />
+                  <path d="M5.5 19v-1.25A4.75 4.75 0 0 1 10.25 13h3.5a4.75 4.75 0 0 1 4.75 4.75V19" />
+                </svg>
+              </span>
+              <span class="account-name" dir="auto">{{ auth.username() || '我的账号' }}</span>
+              <span class="account-chevron" aria-hidden="true"></span>
+            </summary>
+            <div class="account-panel">
+              <div class="account-heading">
+                <strong dir="auto">{{ auth.username() || '我的账号' }}</strong>
+                <small>MaggotIAM 账号</small>
+              </div>
+              <a [href]="auth.profileUrl" target="_blank" rel="noopener noreferrer" (click)="dismissAccount()">修改个人资料 <span aria-hidden="true">↗</span></a>
+              <button type="button" [disabled]="loggingOut()" (click)="logout()">{{ loggingOut() ? '退出中…' : '退出登录' }}</button>
+            </div>
+          </details>
         }
         @case ('signed-out') {
-          <a [href]="auth.entry('login', path())">登录</a>
-          <a class="register" [href]="auth.entry('register', path())">注册</a>
+          <a class="account-link" [href]="auth.entry('login', path())">登录</a>
+          <a class="account-link register" [href]="auth.entry('register', path())">注册</a>
         }
         @case ('unavailable') {
-          <button type="button" (click)="auth.check()">重试登录服务</button>
+          <button class="account-link" type="button" (click)="auth.check()">重试登录</button>
         }
       }
-    </nav>
+    </div>
   </div>
 </header>
 <main #main id="main-content" tabindex="-1">

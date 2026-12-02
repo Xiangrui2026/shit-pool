@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
@@ -10,6 +10,10 @@ import { SiteAuth } from '../core/api/site-auth';
   imports: [RouterLink, RouterLinkActive, RouterOutlet],
   templateUrl: './app-shell.html',
   styleUrl: './app-shell.css',
+  host: {
+    '(document:pointerdown)': 'dismissOutside($event)',
+    '(document:keydown.escape)': 'dismissAccount()',
+  },
 })
 export class AppShell {
   protected readonly auth = inject(SiteAuth);
@@ -18,6 +22,7 @@ export class AppShell {
   private readonly router = inject(Router);
   private readonly query = toSignal(inject(ActivatedRoute).queryParamMap);
   private readonly navigation = toSignal(this.router.events.pipe(filter((event) => event instanceof NavigationEnd)));
+  private readonly accountMenu = viewChild<ElementRef<HTMLDetailsElement>>('accountMenu');
   protected readonly path = computed(() => this.navigation()?.urlAfterRedirects ?? this.router.url);
   protected readonly loginError = computed(() => this.query()?.get('login'));
 
@@ -34,6 +39,21 @@ export class AppShell {
       this.logoutError.set(true);
     } finally {
       this.loggingOut.set(false);
+    }
+  }
+
+  protected dismissOutside(event: PointerEvent): void {
+    const menu = this.accountMenu()?.nativeElement;
+    if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) {
+      menu.open = false;
+    }
+  }
+
+  protected dismissAccount(): void {
+    const menu = this.accountMenu()?.nativeElement;
+    if (menu?.open) {
+      menu.open = false;
+      menu.querySelector('summary')?.focus();
     }
   }
 

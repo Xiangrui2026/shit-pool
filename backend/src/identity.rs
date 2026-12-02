@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use openidconnect::{
     AuthorizationCode, ClientId, ClientSecret, CsrfToken, IssuerUrl, Nonce, PkceCodeChallenge,
-    PkceCodeVerifier, RedirectUrl, TokenResponse,
+    PkceCodeVerifier, RedirectUrl, Scope, TokenResponse,
     core::{CoreAuthenticationFlow, CoreClient, CoreProviderMetadata},
     reqwest::{self, Url},
 };
@@ -33,11 +33,22 @@ pub(crate) struct LoginAttempt {
 pub(crate) struct Account {
     pub issuer: String,
     pub subject: String,
+    pub username: Option<String>,
 }
 
 impl Provider {
     pub(crate) fn accepts(&self, account: &Account) -> bool {
         account.issuer == self.issuer.as_str()
+    }
+
+    pub(crate) fn account_url(&self) -> Url {
+        let mut url = self.issuer.url().clone();
+        url.path_segments_mut()
+            .expect("validated issuer URL")
+            .pop_if_empty()
+            .push("account")
+            .push("");
+        url
     }
 
     pub(crate) fn from_env() -> Result<Option<Self>, Box<dyn std::error::Error>> {
@@ -120,7 +131,8 @@ impl Provider {
                 CsrfToken::new_random,
                 Nonce::new_random,
             )
-            .set_pkce_challenge(challenge);
+            .set_pkce_challenge(challenge)
+            .add_scope(Scope::new("profile".to_owned()));
         let request = if register {
             request.add_extra_param("prompt", "create")
         } else {
@@ -170,6 +182,13 @@ impl Provider {
         Ok(Account {
             issuer: self.issuer.as_str().to_owned(),
             subject: subject.to_owned(),
+            username: claims
+                .preferred_username()
+                .map(|name| name.as_str().trim())
+                .filter(|name| {
+                    !name.is_empty() && name.len() <= 255 && !name.chars().any(char::is_control)
+                })
+                .map(str::to_owned),
         })
     }
 }
@@ -240,12 +259,13 @@ pub(crate) async fn save_session(
         .execute(pool)
         .await?;
     sqlx::query(
-        "INSERT INTO compose_sessions (token_hash, issuer, subject, expires_at)
-         VALUES ($1, $2, $3, now() + interval '2 hours')",
+        "INSERT INTO compose_sessions (token_hash, issuer, subject, username, expires_at)
+         VALUES ($1, $2, $3, $4, now() + interval '2 hours')",
     )
     .bind(digest(token).as_slice())
     .bind(&account.issuer)
     .bind(&account.subject)
+    .bind(&account.username)
     .execute(pool)
     .await?;
     Ok(())
@@ -253,7 +273,7 @@ pub(crate) async fn save_session(
 
 pub(crate) async fn session(pool: &PgPool, token: &str) -> Result<Option<Account>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT issuer, subject FROM compose_sessions WHERE token_hash = $1 AND expires_at > now()",
+        "SELECT issuer, subject, username FROM compose_sessions WHERE token_hash = $1 AND expires_at > now()",
     )
     .bind(digest(token).as_slice())
     .fetch_optional(pool)

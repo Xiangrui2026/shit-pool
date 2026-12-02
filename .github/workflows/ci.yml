@@ -121,6 +121,8 @@ jobs:
             --header "$auth" --data "$question" "$base/api/questions" | jq -er '.id | select(. > 0)')"
           phase="verify anonymous access and compose authentication"
           curl --fail --silent --show-error "$base/api/auth/session" | jq -e '.enabled and (.authenticated | not)'
+          profile_url="$(curl --fail --silent --show-error --output /dev/null --write-out '%{redirect_url}' "$base/api/auth/profile")"
+          test "$profile_url" = "$SHIT_POOL_OIDC_ISSUER/account/"
           paper="$(jq -nc --argjson id "$id" '{title:"CChO 排版检查",question_ids:[$id]}')"
           status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
             --header "$auth" --header 'Content-Type: application/json' --data "$paper" "$base/api/render-jobs")"
@@ -133,12 +135,12 @@ jobs:
             session_token="$token"
             if [ "$account" = other ]; then session_token="$other_token"; fi
             token_hash="$(printf '%s' "$session_token" | sha256sum | cut -d ' ' -f 1)"
-            printf "INSERT INTO compose_sessions VALUES (decode('%s', 'hex'), '%s', '%s', now() + interval '10 minutes');\n" \
-              "$token_hash" "$SHIT_POOL_OIDC_ISSUER" "$account" |
+            printf "INSERT INTO compose_sessions (token_hash, issuer, subject, username, expires_at) VALUES (decode('%s', 'hex'), '%s', '%s', '%s', now() + interval '10 minutes');\n" \
+              "$token_hash" "$SHIT_POOL_OIDC_ISSUER" "$account" "$account" |
               compose exec -T db psql -v ON_ERROR_STOP=1 -U shit_pool -d shit_pool
           done
           cookie="shiku-compose-session=$token"
-          curl --fail --silent --show-error --cookie "$cookie" "$base/api/auth/session" | jq -e '.authenticated'
+          curl --fail --silent --show-error --cookie "$cookie" "$base/api/auth/session" | jq -e '.authenticated and (.username == "owner")'
           status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
             --cookie "$cookie" --header 'Origin: https://elsewhere.example.test' \
             --header 'Content-Type: application/json' --data "$paper" "$base/api/render-jobs")"

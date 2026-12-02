@@ -1,27 +1,149 @@
 :host { display: flex; flex-direction: column; min-height: 100dvh; }
-.masthead { background: #191629; color: #fff; }
+.masthead { background: #191629; color: #fff; border-bottom: 1px solid #302844; }
 .masthead-inner, main, .footer { width: 100%; max-width: 1344px; margin-inline: auto; padding-inline: clamp(16px, 4vw, 52px); }
-.masthead-inner { display: flex; align-items: center; justify-content: space-between; min-height: 70px; gap: 12px; }
-.brand { display: inline-flex; align-items: center; gap: 10px; }
+.masthead-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas: "brand navigation account";
+  align-items: center;
+  min-height: 72px;
+  gap: 16px;
+}
+.brand { grid-area: brand; justify-self: start; display: inline-flex; align-items: center; gap: 10px; }
 .brand img { flex: none; border-radius: 11px; }
 .brand span { display: grid; gap: 4px; }
-.brand strong { font-size: 17px; line-height: 1.15; letter-spacing: -.025em; }
+.brand strong { font-size: 17px; line-height: 1.15; letter-spacing: -.025em; white-space: nowrap; }
 .brand small { color: #c3b9d9; font-size: 10px; letter-spacing: .12em; }
-.masthead-nav { display: flex; align-items: center; gap: 4px; }
-.masthead-nav a { padding: .52rem .7rem; border-radius: 7px; color: #ded6ed; font-size: 13px; white-space: nowrap; }
+.masthead-nav { grid-area: navigation; display: flex; gap: 4px; min-width: 0; }
+.masthead-nav a {
+  display: grid;
+  min-height: 44px;
+  place-items: center;
+  padding-inline: .85rem;
+  border-radius: 8px;
+  color: #ded6ed;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
 .masthead-nav a:hover, .masthead-nav a.active { background: #34294d; color: #fff; }
-.masthead-account { display: flex; align-items: center; gap: 8px; min-width: 110px; justify-content: flex-end; }
-.masthead-account a, .masthead-account button { padding: .45rem .65rem; border: 1px solid transparent; border-radius: 7px; background: transparent; color: #fff; font: inherit; font-size: 13px; white-space: nowrap; }
-.masthead-account a:hover, .masthead-account button:hover { background: #34294d; }
-.masthead-account .register, .masthead-account button { border-color: #655785; }
-.masthead-account span { color: #c3b9d9; font-size: 12px; white-space: nowrap; }
+.masthead-account { grid-area: account; display: flex; justify-content: flex-end; gap: 6px; min-width: 0; }
+.account-link, .account-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding-inline: 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.account-link:hover { background: #34294d; }
+.account-link.register { border-color: #645385; background: #33274e; }
+.account-link.register:hover { background: #453566; }
+.account-menu { position: relative; min-width: 0; max-width: min(210px, 100%); }
+.account-trigger {
+  justify-content: flex-start;
+  gap: 8px;
+  padding-inline: 7px 12px;
+  border-color: #493c64;
+  background: #281f3e;
+  list-style: none;
+}
+.account-trigger::-webkit-details-marker { display: none; }
+.account-trigger::marker { content: ''; }
+.account-trigger:hover, .account-menu[open] .account-trigger { background: #382c54; }
+.account-avatar {
+  display: grid;
+  flex: none;
+  width: 27px;
+  height: 27px;
+  place-items: center;
+  border-radius: 50%;
+  background: #493369;
+  color: #f0e5ff;
+}
+.account-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.account-chevron {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  margin-inline-start: 2px;
+  border: solid #cbb9e8;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.account-menu[open] .account-chevron { transform: translateY(1px) rotate(225deg); }
+.account-panel {
+  position: absolute;
+  z-index: 4;
+  top: calc(100% + 8px);
+  inset-inline-end: 0;
+  width: min(250px, calc(100vw - 32px));
+  padding: 6px;
+  border: 1px solid #eae4f2;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 14px 38px #20103929;
+  color: #211d39;
+}
+.account-heading {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid #eae4f2;
+  overflow-wrap: anywhere;
+}
+.account-heading strong { font-size: 14px; }
+.account-heading small { color: var(--muted); font-size: 11px; }
+.account-panel a, .account-panel button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+}
+.account-panel a:hover, .account-panel button:hover { background: #f1ebfb; }
+.account-panel a { justify-content: space-between; gap: 8px; }
+.account-panel a span { color: var(--muted); }
+.account-panel button:disabled { color: var(--muted); }
 .account-error { margin: 0 0 16px; padding: 8px 12px; border-radius: 7px; background: #fce9ee; color: #812b43; }
-@media (max-width: 720px) {
-  .masthead-inner { flex-wrap: wrap; padding-block: 10px; }
-  .masthead-nav { order: 1; flex-basis: 100%; flex-wrap: wrap; }
-  .masthead-nav a { padding-inline: .42rem; font-size: 12px; }
-  .brand img { width: 31px; height: 31px; }
-  .brand { gap: 6px; }
+@media (max-width: 760px) {
+  .masthead-inner {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "brand account" "navigation navigation";
+    padding-block: 9px 6px;
+    gap: 6px 12px;
+  }
+  .brand { gap: 8px; }
+  .brand img { width: 34px; height: 34px; }
+  .brand strong { font-size: 15px; }
+  .masthead-nav {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    padding-top: 5px;
+    border-top: 1px solid #322a46;
+  }
+  .masthead-nav a { padding-inline: 0; font-size: 12px; }
+  .account-link { padding-inline: 10px; }
+}
+@media (max-width: 340px) {
+  .masthead-inner { padding-inline: 8px; }
+  .masthead-nav { gap: 0; }
+  .account-trigger { gap: 5px; padding-inline: 6px 8px; }
 }
 main { padding-top: clamp(18px, 3vw, 34px); }
 .footer { display: flex; justify-content: space-between; gap: 12px; margin-top: auto; padding-block: 25px; color: var(--muted); font-size: 10px; letter-spacing: .09em; }
