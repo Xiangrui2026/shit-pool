@@ -19,7 +19,7 @@ export const routes: Routes = [
   },
   {
     path: 'compose',
-    title: '本地组卷 · SHIT-Pool 石库',
+    title: '组卷 · SHIT-Pool 石库',
     loadComponent: () => import('./features/compose/paper-composer').then((module) => module.PaperComposer),
   },
   {

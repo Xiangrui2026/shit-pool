@@ -1,5 +1,5 @@
 use serde::Serialize;
-use sqlx::{PgConnection, PgPool, types::Json};
+use sqlx::{PgConnection, PgPool, Postgres, Transaction, types::Json};
 
 use super::Snapshot;
 use crate::identity::Account;
@@ -35,8 +35,20 @@ pub(crate) async fn enqueue(
     account: &Account,
 ) -> Result<Option<JobStatus>, sqlx::Error> {
     let mut transaction = pool.begin().await?;
-    lock_queue(&mut transaction).await?;
-    if !queue_has_capacity(&mut transaction).await? {
+    let job = enqueue_in(&mut transaction, id, snapshot, account).await?;
+    transaction.commit().await?;
+    Ok(job)
+}
+
+pub(crate) async fn enqueue_in(
+    tx: &mut Transaction<'_, Postgres>,
+    id: &str,
+    snapshot: Snapshot,
+    account: &Account,
+) -> Result<Option<JobStatus>, sqlx::Error> {
+    let conn = &mut **tx;
+    lock_queue(conn).await?;
+    if !queue_has_capacity(conn).await? {
         return Ok(None);
     }
     let has_answers = snapshot.has_answers();
@@ -50,11 +62,9 @@ pub(crate) async fn enqueue(
     .bind(has_answers)
     .bind(&account.issuer)
     .bind(&account.subject)
-    .execute(&mut *transaction)
+    .execute(&mut *conn)
     .await?;
-    let job = job_for(&mut transaction, id, account).await?;
-    transaction.commit().await?;
-    Ok(job)
+    job_for(conn, id, account).await
 }
 
 async fn lock_queue(conn: &mut PgConnection) -> Result<(), sqlx::Error> {

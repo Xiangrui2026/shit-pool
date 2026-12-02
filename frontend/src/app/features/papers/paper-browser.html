@@ -54,17 +54,10 @@
           }
         </div>
         @if (selected && selected.status === 'ready') {
-          <button class="compose-paper" type="button" (click)="composePaper(name, selected.data)">
-            整套加入组卷 <svg aria-hidden="true"><use href="icons.svg#arrow" /></svg>
-          </button>
+          <app-draft-picker [questionIds]="paperQuestionIds()" [source]="name" />
         }
       </header>
       @if (selected && selected.status === 'ready') {
-        @if (blockedSource() === name) {
-          <p class="panel message compose-limit" role="alert">
-            整套加入后会超过 {{ paperLimit }} 题上限，本次没有添加。可先<a routerLink="/compose">调整草稿</a>，或逐题选择。
-          </p>
-        }
         <ol class="question-list">
           @for (question of selected.data; track question.id) {
             <li class="panel question">

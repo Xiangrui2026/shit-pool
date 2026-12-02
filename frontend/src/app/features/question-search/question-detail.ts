@@ -1,33 +1,26 @@
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
-import { Router } from '@angular/router';
+import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 
-import { SiteAuth } from '../../core/api/site-auth';
 import { Question, QuestionsApi, Solution } from '../../core/api/questions-api';
 import { LatexContent } from '../../shared/latex/latex-content';
 import { QuestionRating } from '../../shared/question-rating/question-rating';
-import { PAPER_LIMIT, PaperDraft } from '../compose/paper-draft';
+import { DraftPicker } from '../compose/draft-picker';
 import { FavoritePicker } from '../favorites/favorite-picker';
 
 @Component({
   selector: 'app-question-detail',
-  imports: [LatexContent, QuestionRating, FavoritePicker],
+  imports: [LatexContent, QuestionRating, FavoritePicker, DraftPicker],
   templateUrl: './question-detail.html',
   styleUrl: './question-detail.css',
 })
 export class QuestionDetail {
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('detail');
   private readonly api = inject(QuestionsApi);
-  private readonly auth = inject(SiteAuth);
-  private readonly router = inject(Router);
-  protected readonly draft = inject(PaperDraft);
   protected readonly question = signal<Question | null>(null);
   protected readonly questionId = signal<number | null>(null);
   protected readonly exporting = signal(false);
   protected readonly exportError = signal('');
   protected readonly solutions = signal<Solution[] | null>(null);
   protected readonly solutionError = signal(false);
-  protected readonly addedToDraft = computed(() => this.draft.value().items.some((item) => item.id === this.question()?.id));
-  protected readonly draftFull = computed(() => this.draft.value().items.length >= PAPER_LIMIT);
   private pendingDetail = 0;
   private pendingExport = 0;
 
@@ -57,17 +50,6 @@ export class QuestionDetail {
 
   protected close(): void {
     this.dialog().nativeElement.close();
-  }
-
-  protected async addToPaper(item: Question): Promise<void> {
-    const authenticated = await this.auth.check();
-    if (this.question()?.id !== item.id) return;
-    if (!authenticated) {
-      this.close();
-      await this.router.navigate(['/compose']);
-      return;
-    }
-    this.draft.add(item);
   }
 
   protected closed(): void {

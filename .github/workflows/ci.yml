@@ -182,14 +182,34 @@ jobs:
           owner_request --request DELETE "$folders/$child"
           owner_request "$folders?question_id=$id" | jq -e 'length == 1 and .[0].fixed and .[0].saved'
 
-          phase="submit a personal render task"
+          phase="store multiple private drafts"
+          drafts="$base/api/compose-drafts"
+          test "$(http_code "$drafts")" = 401
+          first_draft="$(owner_request --header 'Content-Type: application/json' --data '{"title":"CChO 排版检查"}' "$drafts" | jq -er '.id')"
+          addition="$(jq -nc --argjson id "$id" '{question_ids:[$id]}')"
+          for attempt in 1 2; do
+            owner_request --header 'Content-Type: application/json' --data "$addition" "$drafts/$first_draft/questions" |
+              jq -e '.question_count == 1'
+          done
+          second="$(jq -nc --argjson id "$id" '{title:"保留这份草稿",question_ids:[$id]}')"
+          second_draft="$(owner_request --header 'Content-Type: application/json' --data "$second" "$drafts" | jq -er '.id')"
+          owner_request "$drafts" | jq -e 'length == 2'
+          curl --fail --silent --show-error --cookie "$other_cookie" "$drafts" | jq -e 'length == 0'
+          test "$(http_code --cookie "$other_cookie" "$drafts/$first_draft")" = 404
+          draft_version="$(owner_request "$drafts/$first_draft" | jq -er --argjson id "$id" 'select(.items[0].id == $id and .version == 2) | .version')"
+          phase="submit only the selected draft"
           status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
             --cookie "$cookie" --header 'Origin: https://elsewhere.example.test' \
             --header 'Content-Type: application/json' --data "$paper" "$base/api/render-jobs")"
           test "$status" = 403
-          job="$(curl --fail --silent --show-error --cookie "$cookie" --header "Origin: $base" \
-            --header 'Content-Type: application/json' --data "$paper" "$base/api/render-jobs" |
-            jq -er '.id | select(test("^[0-9a-f]{32}$"))')"
+          draft_render="$(jq -nc --argjson version "$draft_version" '{version:$version,title:"CChO 排版检查"}')"
+          test "$(http_code --cookie "$other_cookie" --header "Origin: $base" --header 'Content-Type: application/json' --data "$draft_render" "$drafts/$first_draft/render")" = 404
+          test "$(http_code --cookie "$cookie" --header "Origin: $base" --header 'Content-Type: application/json' --data '{"version":1,"title":"stale"}' "$drafts/$first_draft/render")" = 409
+          queued="$(owner_request --header 'Content-Type: application/json' --data "$draft_render" "$drafts/$first_draft/render")"
+          jq -e '.draft.title == "CChO 排版检查" and (.draft.items | length == 0)' <<< "$queued"
+          job="$(jq -er '.job.id | select(test("^[0-9a-f]{32}$"))' <<< "$queued")"
+          owner_request "$drafts/$second_draft" | jq -e --argjson id "$id" '.title == "保留这份草稿" and .items[0].id == $id'
+          test "$(http_code --cookie "$cookie" --header "Origin: $base" --header 'Content-Type: application/json' --data "$draft_render" "$drafts/$first_draft/render")" = 409
           url="$base/api/render-jobs/$job"
           owner_request "$base/api/render-jobs" | jq -e --arg id "$job" '.items | any(.id == $id and .title == "CChO 排版检查")'
           curl --fail --silent --show-error --cookie "$other_cookie" "$base/api/render-jobs" | jq -e '.items | length == 0'

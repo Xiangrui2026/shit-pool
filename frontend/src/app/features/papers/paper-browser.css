@@ -29,11 +29,6 @@ h2 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
 .preview-head > div { min-width: 0; }
 .preview-head h2 { font-size: clamp(21px, 3vw, 28px); }
 .preview-meta, .empty p { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
-.compose-paper { display: inline-flex; align-items: center; gap: 5px; min-height: 38px; padding: 7px 12px; border: 0; border-radius: 8px; background: #6245ce; color: #fff; cursor: pointer; font-size: 13px; font-weight: 700; }
-.compose-paper:hover { background: #5137ae; }
-.compose-paper svg { width: 15px; height: 15px; }
-.compose-limit { margin-bottom: 9px; color: #933444; }
-.compose-limit a { text-decoration: underline; }
 .empty { padding: 40px 18px; text-align: center; }
 .empty span { display: grid; place-items: center; width: 46px; height: 46px; margin: 0 auto 12px; border-radius: 12px; color: #6245ce; background: #f1eaff; }
 .empty svg { width: 24px; height: 24px; }

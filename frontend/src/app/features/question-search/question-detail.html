@@ -20,10 +20,7 @@
     <div class="body">
       @if (exportError()) { <p class="export-error" role="alert">{{ exportError() }}</p> }
       <div class="compose-action">
-        <button class="retry" type="button" [disabled]="addedToDraft() || draftFull()" (click)="addToPaper(item)">
-          {{ addedToDraft() ? '已加入组卷' : draftFull() ? '草稿已满' : '加入组卷' }}
-        </button>
-        @if (draft.storageFailed()) { <span role="alert">草稿未能写入浏览器存储。</span> }
+        <app-draft-picker [questionIds]="[item.id]" />
         @if (solutions() !== null || solutionError()) {
           <app-question-rating [questionId]="item.id" [score]="item.score" />
         }

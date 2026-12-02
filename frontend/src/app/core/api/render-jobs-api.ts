@@ -21,14 +21,6 @@ export interface RenderJob {
 export class RenderJobsApi {
   private readonly http = inject(HttpClient);
 
-  submit(title: string, questionIds: number[]): Promise<RenderJob> {
-    return firstValueFrom(this.http.post<RenderJob>('/api/render-jobs', {
-      title,
-      question_ids: questionIds,
-      template: 'ccho',
-    }).pipe(timeout(10000)));
-  }
-
   history(page: number): Promise<ResultPage<RenderJob>> {
     return firstValueFrom(this.http.get<ResultPage<RenderJob>>('/api/render-jobs', { params: { page } }).pipe(timeout(6000)));
   }

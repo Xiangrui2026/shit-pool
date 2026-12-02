@@ -70,9 +70,7 @@
                 <div class="tools">
                   @if (item.stem !== null) {
                     <button type="button" (click)="detail.open(item.id)">查看详情</button>
-                    <button class="primary" type="button" [disabled]="draftIds().has(item.id) || draftFull()" (click)="addToPaper(item)">
-                      {{ draftIds().has(item.id) ? '已加入组卷' : draftFull() ? '草稿已满' : '加入组卷' }}
-                    </button>
+                    <app-draft-picker [questionIds]="[item.id]" />
                   }
                   <button class="danger" type="button" [disabled]="busy()" (click)="uncollect(selected.id, item.id)">移出收藏夹</button>
                 </div>

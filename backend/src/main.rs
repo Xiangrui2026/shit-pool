@@ -4,6 +4,7 @@ mod favorites;
 mod http;
 mod identity;
 mod images;
+mod paper_drafts;
 mod questions;
 mod render_jobs;
 mod storage;

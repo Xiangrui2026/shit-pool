@@ -1,0 +1,26 @@
+:host { display: block; min-width: 0; }
+.panel { padding: clamp(15px, 3vw, 25px); border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.heading, .question-heading, .actions, .confirm { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+h2 { margin: 0; font-size: 1.25rem; }
+button, .links a { min-height: 40px; padding: 6px 9px; border: 1px solid #ded5f4; border-radius: 7px; background: #faf7ff; color: #543887; cursor: pointer; font-size: .82rem; }
+button:hover:not(:disabled), .links a:hover { background: #efe7fb; }
+button:disabled { opacity: .5; cursor: default; }
+.primary { border-color: transparent; color: #fff; background: #603bb5; font-weight: 700; }
+.primary:hover:not(:disabled) { background: #4e2c97; }
+.switcher { display: flex; flex-wrap: wrap; align-items: end; gap: 7px; margin-top: 14px; }
+.switcher label { display: grid; flex: 1 1 160px; min-width: 0; gap: 5px; color: #4e3a73; font-size: 13px; font-weight: 650; }
+.switcher select, .switcher input { width: 100%; min-width: 0; min-height: 42px; padding: 6px 8px; border: 1px solid #ded5f4; border-radius: 7px; background: #fff; color: #211d39; font: inherit; }
+.legacy, .confirm { margin-top: 10px; padding: 8px; border-radius: 7px; background: #f7f3fc; font-size: 13px; }
+.legacy button { margin-inline-start: 5px; }
+.questions { display: grid; gap: 8px; margin: 12px 0; padding: 0; list-style: none; }
+.questions li { min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; overflow-wrap: anywhere; }
+.caption { display: grid; min-width: 0; gap: 3px; }
+.caption span, .hint, .empty p { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.controls, .links { display: flex; flex-wrap: wrap; gap: 5px; }
+.links a { display: inline-flex; align-items: center; }
+details { margin-top: 8px; }
+summary { color: #543887; font-size: 13px; cursor: pointer; }
+.empty { margin: 12px 0; padding: 16px 10px; border: 1px dashed #ddcfee; border-radius: 8px; text-align: center; }
+.empty p { margin: 5px 0 0; }
+.danger, .error { color: #9c2343; }
+.error { font-size: 13px; }

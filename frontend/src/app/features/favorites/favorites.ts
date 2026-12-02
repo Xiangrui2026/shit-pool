@@ -5,20 +5,19 @@ import { RouterLink } from '@angular/router';
 import { FavoriteFolder, FavoritesApi, SavedQuestion } from '../../core/api/favorites-api';
 import { SiteAuth } from '../../core/api/site-auth';
 import { LatexContent } from '../../shared/latex/latex-content';
-import { PAPER_LIMIT, PaperDraft } from '../compose/paper-draft';
+import { DraftPicker } from '../compose/draft-picker';
 import { QuestionDetail } from '../question-search/question-detail';
 import { folderTree } from './folder-tree';
 
 @Component({
   selector: 'app-favorites',
-  imports: [RouterLink, LatexContent, QuestionDetail],
+  imports: [RouterLink, LatexContent, QuestionDetail, DraftPicker],
   templateUrl: './favorites.html',
   styleUrl: './favorites.css',
 })
 export class Favorites {
   protected readonly auth = inject(SiteAuth);
   private readonly api = inject(FavoritesApi);
-  private readonly draft = inject(PaperDraft);
   private readonly lifecycle = inject(DestroyRef);
   private readonly folders = signal<FavoriteFolder[]>([]);
   protected readonly tree = computed(() => folderTree(this.folders()));
@@ -31,8 +30,6 @@ export class Favorites {
   protected readonly busy = signal(false);
   protected readonly editor = signal<'root' | 'child' | 'rename' | null>(null);
   protected readonly error = signal('');
-  protected readonly draftIds = computed(() => new Set(this.draft.value().items.map(({ id }) => id)));
-  protected readonly draftFull = computed(() => this.draft.value().items.length >= PAPER_LIMIT);
   private questionRequest = 0;
 
   constructor() {
@@ -138,13 +135,6 @@ export class Favorites {
       this.failed(error);
     } finally {
       this.busy.set(false);
-    }
-  }
-
-  protected addToPaper(item: SavedQuestion): void {
-    if (item.source !== null && item.stem !== null) {
-      this.draft.add({ id: item.id, source: item.source, stem: item.stem });
-      if (this.draft.storageFailed()) this.error.set('浏览器未能保存组卷草稿。');
     }
   }
 

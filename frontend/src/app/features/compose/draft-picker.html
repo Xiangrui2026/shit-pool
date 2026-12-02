@@ -1,0 +1,52 @@
+<button class="trigger" type="button" aria-haspopup="dialog" (click)="open()">
+  {{ source() === undefined ? '加入组卷' : '整套加入组卷' }}
+</button>
+@if (joined(); as draft) {
+  <span class="notice" role="status">已加入 <a routerLink="/compose" [queryParams]="{ draft: draft.id }">{{ draft.title || '未命名草稿' }}</a></span>
+}
+
+<dialog #picker aria-label="选择组卷草稿" (click)="close($event)">
+  <section>
+    <header>
+      <h2>选择组卷草稿</h2>
+      <button class="close" aria-label="关闭草稿选择" type="button" autofocus (click)="close()">
+        <svg aria-hidden="true"><use href="icons.svg#close" /></svg>
+      </button>
+    </header>
+    <div class="body">
+      @if (questionIds().length <= limit) {
+        @if (loading()) {
+          <p role="status">正在读取草稿…</p>
+        } @else if (auth.state() === 'signed-out') {
+          <a [href]="loginUrl()">登录后加入组卷</a>
+        } @else if (auth.state() === 'unavailable') {
+          <button type="button" (click)="load()">重试登录服务</button>
+        } @else if (auth.state() === 'signed-in') {
+          @if (drafts().length) {
+            <ul>
+              @for (draft of drafts(); track draft.id) {
+                <li>
+                  <button class="draft" type="button" [disabled]="saving()" (click)="add(draft.id)">
+                    <strong>{{ draft.title || '未命名草稿' }}</strong><span>{{ draft.question_count }} / {{ limit }} 题</span>
+                  </button>
+                </li>
+              }
+            </ul>
+          } @else if (error()) {
+            <button type="button" [disabled]="saving()" (click)="load()">刷新草稿列表</button>
+          }
+          @if (creating()) {
+            <form (submit)="create($event, draftName.value)">
+              <label>新草稿名称<input #draftName type="text" maxlength="120" [value]="initialTitle()" placeholder="例如：化学竞赛周练" /></label>
+              <button class="primary" type="submit" [disabled]="saving()">新建并加入</button>
+            </form>
+          } @else if (drafts().length) {
+            <button class="new" type="button" [disabled]="saving()" (click)="creating.set(true)">＋ 新建草稿</button>
+          }
+        }
+      }
+      @if (saving()) { <p role="status">正在保存…</p> }
+      @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+    </div>
+  </section>
+</dialog>

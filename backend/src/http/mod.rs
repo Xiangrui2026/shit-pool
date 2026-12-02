@@ -5,6 +5,7 @@ mod favorites;
 pub(crate) mod feedback;
 mod health;
 mod images;
+mod paper_drafts;
 mod questions;
 mod render_jobs;
 mod site_auth;
@@ -109,10 +110,12 @@ pub(crate) fn router(
                 )),
         )
         .merge(
-            render_jobs::routes().route_layer(middleware::from_fn_with_state(
-                state.clone(),
-                site_auth::require_account,
-            )),
+            render_jobs::routes()
+                .merge(paper_drafts::routes())
+                .route_layer(middleware::from_fn_with_state(
+                    state.clone(),
+                    site_auth::require_account,
+                )),
         )
         .merge(admin)
         .with_state(state)

@@ -7,6 +7,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
+use sqlx::PgExecutor;
 
 use super::{AppState, Page, PageQuery, error::ApiError};
 use crate::{
@@ -31,30 +32,41 @@ async fn submit(
     Extension(account): Extension<Account>,
     Json(submission): Json<Submission>,
 ) -> Result<impl IntoResponse, ApiError> {
-    let submission = submission
-        .validated()
-        .map_err(|code| ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, code))?;
+    let submission = validate_submission(submission)?;
     if state.render.is_none() {
         return Err(disabled());
     }
     let pool = state.pool()?;
-    let questions = questions::render_selection(pool, &submission.question_ids).await?;
+    let snapshot = snapshot(pool, submission).await?;
+    let id = render_jobs::new_id().map_err(|_| storage_error())?;
+    let job = render_jobs::enqueue(pool, &id, snapshot, &account)
+        .await?
+        .ok_or_else(queue_full)?;
+    Ok((StatusCode::ACCEPTED, Json(job)))
+}
+
+pub(super) async fn snapshot<'e>(
+    db: impl PgExecutor<'e>,
+    submission: Submission,
+) -> Result<Snapshot, ApiError> {
+    let questions = questions::render_selection(db, &submission.question_ids).await?;
     if questions.len() != submission.question_ids.len() {
         return Err(ApiError::new(
             StatusCode::UNPROCESSABLE_ENTITY,
             "paper_question_unavailable",
         ));
     }
-    let snapshot = Snapshot {
+    Ok(Snapshot {
         title: submission.title,
         template: submission.template,
         questions,
-    };
-    let id = render_jobs::new_id().map_err(|_| storage_error())?;
-    let job = render_jobs::enqueue(pool, &id, snapshot, &account)
-        .await?
-        .ok_or_else(|| ApiError::new(StatusCode::TOO_MANY_REQUESTS, "render_queue_full"))?;
-    Ok((StatusCode::ACCEPTED, Json(job)))
+    })
+}
+
+pub(super) fn validate_submission(submission: Submission) -> Result<Submission, ApiError> {
+    submission
+        .validated()
+        .map_err(|code| ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, code))
 }
 
 async fn history(
@@ -91,10 +103,7 @@ async fn retry(
             StatusCode::CONFLICT,
             "render_retry_not_ready",
         )),
-        RetryResult::QueueFull => Err(ApiError::new(
-            StatusCode::TOO_MANY_REQUESTS,
-            "render_queue_full",
-        )),
+        RetryResult::QueueFull => Err(queue_full()),
     }
 }
 
@@ -155,12 +164,16 @@ fn not_found() -> ApiError {
     ApiError::new(StatusCode::NOT_FOUND, "render_job_not_found")
 }
 
-fn disabled() -> ApiError {
+pub(super) fn disabled() -> ApiError {
     ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "render_disabled")
 }
 
-fn storage_error() -> ApiError {
+pub(super) fn storage_error() -> ApiError {
     ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "render_storage_error")
+}
+
+pub(super) fn queue_full() -> ApiError {
+    ApiError::new(StatusCode::TOO_MANY_REQUESTS, "render_queue_full")
 }
 
 #[cfg(test)]

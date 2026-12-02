@@ -1,4 +1,4 @@
-use sqlx::{PgPool, types::Json};
+use sqlx::{PgExecutor, PgPool, types::Json};
 
 use super::{
     Category, NewQuestion, Paper, Question, QuestionDetail, QuestionPatch, SelectedQuestion, Tag,
@@ -98,8 +98,8 @@ pub(crate) async fn papers(pool: &PgPool) -> Result<Vec<Paper>, sqlx::Error> {
     .await
 }
 
-pub(crate) async fn render_selection(
-    pool: &PgPool,
+pub(crate) async fn render_selection<'e>(
+    db: impl PgExecutor<'e>,
     ids: &[i32],
 ) -> Result<Vec<SelectedQuestion>, sqlx::Error> {
     sqlx::query_as(
@@ -108,7 +108,7 @@ pub(crate) async fn render_selection(
          ORDER BY array_position($1, id)",
     )
     .bind(ids)
-    .fetch_all(pool)
+    .fetch_all(db)
     .await
 }
 

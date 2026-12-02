@@ -1,15 +1,13 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
 
 import { SiteAuth } from '../../core/api/site-auth';
 import { PaperFile, RenderJob, RenderJobsApi, RenderStatus } from '../../core/api/render-jobs-api';
-import { LatexContent } from '../../shared/latex/latex-content';
-import { PAPER_LIMIT, PaperDraft } from './paper-draft';
+import { DraftEditor } from './draft-editor';
 
 const ERROR_LABELS: Record<string, string> = {
-  render_disabled: '此站点尚未开启排版，可以继续在本地组卷。',
+  render_disabled: '此站点尚未开启排版。',
   render_queue_full: '排版队列已满，请稍后再试。',
   render_retry_not_ready: '任务仍在排版或文件仍可下载，请先刷新记录。',
   paper_question_unavailable: '有题目已不在题库中，请移除后重试。',
@@ -29,26 +27,18 @@ const ERROR_LABELS: Record<string, string> = {
 
 @Component({
   selector: 'app-paper-composer',
-  imports: [RouterLink, LatexContent, DatePipe],
+  imports: [DraftEditor, DatePipe],
   templateUrl: './paper-composer.html',
   styleUrl: './paper-composer.css',
 })
 export class PaperComposer {
   protected readonly auth = inject(SiteAuth);
-  protected readonly draft = inject(PaperDraft);
-  protected readonly limit = PAPER_LIMIT;
-  protected readonly sending = signal(false);
-  protected readonly submitError = signal('');
   protected readonly jobs = signal<RenderJob[]>([]);
   protected readonly page = signal(1);
   protected readonly hasNext = signal(false);
   protected readonly historyLoading = signal(false);
   protected readonly historyError = signal('');
   protected readonly retrying = signal<string | null>(null);
-  protected readonly canSubmit = computed(() => {
-    const { title, items } = this.draft.value();
-    return this.auth.state() === 'signed-in' && title.trim().length > 0 && items.length > 0 && !this.sending();
-  });
   private readonly api = inject(RenderJobsApi);
   private readonly lifecycle = inject(DestroyRef);
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -71,29 +61,6 @@ export class PaperComposer {
 
   protected async checkSession(): Promise<void> {
     await this.auth.check();
-  }
-
-  protected async submit(event: Event): Promise<void> {
-    event.preventDefault();
-    if (!this.canSubmit()) return;
-    const submitted = this.draft.value();
-    const sentTitle = submitted.title.trim();
-    this.sending.set(true);
-    this.submitError.set('');
-    try {
-      const job = await this.api.submit(sentTitle, submitted.items.map((item) => item.id));
-      this.draft.clearSubmitted(submitted);
-      if (this.lifecycle.destroyed) return;
-      this.showNewJob(job);
-    } catch (error) {
-      if (error instanceof HttpErrorResponse && error.status === 401) this.auth.expire();
-      if (!this.lifecycle.destroyed) this.submitError.set(this.errorLabel(
-        error instanceof HttpErrorResponse ? error.error?.error : null,
-        '未能确认送排结果，请稍后检查或重试。',
-      ));
-    } finally {
-      if (!this.lifecycle.destroyed) this.sending.set(false);
-    }
   }
 
   protected async refresh(page = this.page(), quiet = false): Promise<void> {
@@ -152,7 +119,7 @@ export class PaperComposer {
     return this.api.downloadUrl(id, file);
   }
 
-  private showNewJob(job: RenderJob): void {
+  protected showNewJob(job: RenderJob): void {
     if (this.auth.state() !== 'signed-in') return;
     this.page.set(1);
     this.jobs.update((items) => [job, ...items.filter(({ id }) => id !== job.id)].slice(0, 20));

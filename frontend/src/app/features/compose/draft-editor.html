@@ -1,0 +1,94 @@
+<section class="panel" aria-labelledby="draft-heading">
+  <header class="heading">
+    <h2 id="draft-heading">组卷草稿</h2>
+    <button type="button" [disabled]="busy() || loading()" (click)="editingNew.set(!editingNew())">新建草稿</button>
+  </header>
+
+  @if (drafts().length) {
+    <div class="switcher">
+      <label>当前草稿
+        <select [disabled]="busy() || loading()" (change)="select(+$any($event.target).value)">
+          <option value="" [selected]="!active()" disabled>选择草稿</option>
+          @for (draft of drafts(); track draft.id) {
+            <option [value]="draft.id" [selected]="active()?.id === draft.id">{{ draft.title || '未命名草稿' }} · {{ draft.question_count }} 题</option>
+          }
+        </select>
+      </label>
+      <button type="button" [disabled]="busy() || loading()" (click)="reload()">刷新草稿</button>
+    </div>
+  }
+
+  @if (editingNew()) {
+    <form class="switcher" (submit)="create($event, newTitle.value)">
+      <label>新草稿名称<input #newTitle type="text" maxlength="120" placeholder="例如：化学竞赛周练" /></label>
+      <button class="primary" type="submit" [disabled]="busy()">保存新草稿</button>
+      <button type="button" [disabled]="busy()" (click)="editingNew.set(false)">取消</button>
+    </form>
+  }
+  @if (legacy()) {
+    <div class="legacy">
+      <span>此浏览器有一份旧草稿。</span>
+      <button type="button" [disabled]="busy() || loading()" (click)="importLegacy()">导入到当前账号</button>
+    </div>
+  }
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}
+      @if (!drafts().length) { <button type="button" [disabled]="loading() || busy()" (click)="reload()">重试</button> }
+    </p>
+  }
+
+  @if (loading()) { <p class="hint" role="status">正在读取草稿…</p> }
+  @if (active(); as draft) {
+    <form (submit)="render($event)">
+      <div class="switcher">
+        <label>试卷名称
+          <input type="text" maxlength="120" [value]="title()" (input)="title.set($any($event.target).value)"
+            [disabled]="busy() || loading()" placeholder="例如：化学竞赛周练" />
+        </label>
+        <button type="button" [disabled]="busy() || loading() || title().trim() === draft.title" (click)="saveTitle()">保存名称</button>
+      </div>
+      @if (draft.items.length) {
+        <p class="hint">{{ draft.items.length }} / {{ limit }} 题</p>
+        <ol class="questions">
+          @for (item of draft.items; track item.id; let index = $index) {
+            <li>
+              <div class="question-heading">
+                <div class="caption">
+                  <strong>第 {{ index + 1 }} 题</strong>
+                  <span>{{ item.source ?? '题目已下架' }} · ID {{ item.id }}</span>
+                </div>
+                <div class="controls">
+                  <button type="button" [disabled]="busy() || loading() || index === 0" (click)="moveQuestion(index, -1)" [attr.aria-label]="'上移题目 ' + item.id">↑</button>
+                  <button type="button" [disabled]="busy() || loading() || index === draft.items.length - 1" (click)="moveQuestion(index, 1)" [attr.aria-label]="'下移题目 ' + item.id">↓</button>
+                  <button type="button" [disabled]="busy() || loading()" (click)="removeQuestion(index)" [attr.aria-label]="'移除题目 ' + item.id">移除</button>
+                </div>
+              </div>
+              @if (item.stem !== null) {
+                <details><summary>预览题干</summary><app-latex-content [source]="item.stem" /></details>
+              }
+            </li>
+          }
+        </ol>
+      } @else {
+        <div class="empty"><strong>这份草稿还没有题目</strong><p>在题目旁点「加入组卷」，然后选择这份草稿。</p></div>
+      }
+      <div class="actions">
+        <button type="button" class="danger" [disabled]="busy() || loading()" (click)="confirmDelete.set(!confirmDelete())">删除草稿</button>
+        <button type="submit" class="primary" [disabled]="!canSubmit()">{{ sending() ? '正在提交…' : '提交排版' }}</button>
+      </div>
+      @if (confirmDelete()) {
+        <div class="confirm">
+          <span>删除「{{ draft.title || '未命名草稿' }}」？</span>
+          <button type="button" class="danger" [disabled]="busy()" (click)="removeDraft()">确认删除</button>
+          <button type="button" [disabled]="busy()" (click)="confirmDelete.set(false)">取消</button>
+        </div>
+      }
+      <p class="hint">提交后清空本份草稿的选题。其他草稿可继续编辑。</p>
+    </form>
+  } @else if (!loading() && !error() && !editingNew()) {
+    <div class="empty"><strong>还没有组卷草稿</strong><p>新建一份草稿后即可开始选题。</p></div>
+  }
+  <nav class="links" aria-label="组卷选题">
+    <a routerLink="/search">去查石</a><a routerLink="/papers">浏览套题</a><a routerLink="/favorites">打开收藏夹</a>
+  </nav>
+</section>
