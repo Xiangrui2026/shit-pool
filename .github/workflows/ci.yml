@@ -119,8 +119,8 @@ jobs:
           test "$status" = 401
           id="$(curl --fail --silent --show-error --header 'Content-Type: application/json' \
             --header "$auth" --data "$question" "$base/api/questions" | jq -er '.id | select(. > 0)')"
-          phase="verify compose authentication"
-          curl --fail --silent --show-error "$base/api/compose-auth/session" | jq -e '.enabled and (.authenticated | not)'
+          phase="verify anonymous access and compose authentication"
+          curl --fail --silent --show-error "$base/api/auth/session" | jq -e '.enabled and (.authenticated | not)'
           paper="$(jq -nc --argjson id "$id" '{title:"CChO 排版检查",question_ids:[$id]}')"
           status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
             --header "$auth" --header 'Content-Type: application/json' --data "$paper" "$base/api/render-jobs")"
@@ -138,7 +138,7 @@ jobs:
               compose exec -T db psql -v ON_ERROR_STOP=1 -U shit_pool -d shit_pool
           done
           cookie="shiku-compose-session=$token"
-          curl --fail --silent --show-error --cookie "$cookie" "$base/api/compose-auth/session" | jq -e '.authenticated'
+          curl --fail --silent --show-error --cookie "$cookie" "$base/api/auth/session" | jq -e '.authenticated'
           status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
             --cookie "$cookie" --header 'Origin: https://elsewhere.example.test' \
             --header 'Content-Type: application/json' --data "$paper" "$base/api/render-jobs")"
@@ -174,8 +174,8 @@ jobs:
             test "$(head -c 5 "$file")" = '%PDF-'
           done
           curl --fail --silent --show-error --cookie "$cookie" --header "Origin: $base" \
-            --request POST "$base/api/compose-auth/logout"
-          curl --fail --silent --show-error --cookie "$cookie" "$base/api/compose-auth/session" |
+            --request POST "$base/api/auth/logout"
+          curl --fail --silent --show-error --cookie "$cookie" "$base/api/auth/session" |
             jq -e '.authenticated | not'
       - name: Publish tested images and promote production
         env:

@@ -1,8 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
-import { ComposeAuth } from '../../core/api/compose-auth';
+import { SiteAuth } from '../../core/api/site-auth';
 import { PaperFile, RenderJob, RenderJobsApi } from '../../core/api/render-jobs-api';
 import { LatexContent } from '../../shared/latex/latex-content';
 import { PAPER_LIMIT, PaperDraft } from './paper-draft';
@@ -34,9 +34,7 @@ const ERROR_LABELS: Record<string, string> = {
   styleUrl: './paper-composer.css',
 })
 export class PaperComposer {
-  protected readonly auth = inject(ComposeAuth);
-  protected readonly loginError = signal(inject(ActivatedRoute).snapshot.queryParamMap.get('login'));
-  protected readonly logoutError = signal(false);
+  protected readonly auth = inject(SiteAuth);
   protected readonly draft = inject(PaperDraft);
   protected readonly limit = PAPER_LIMIT;
   protected readonly sending = signal(false);
@@ -53,22 +51,16 @@ export class PaperComposer {
 
   constructor() {
     this.lifecycle.onDestroy(() => clearTimeout(this.timer));
+    effect(() => {
+      if (this.auth.state() === 'signed-in') return;
+      clearTimeout(this.timer);
+      this.states.set({});
+    });
     void this.checkSession();
   }
 
   protected async checkSession(): Promise<void> {
     if (await this.auth.check()) await this.refresh();
-  }
-
-  protected async logout(): Promise<void> {
-    this.logoutError.set(false);
-    try {
-      await this.auth.logout();
-      clearTimeout(this.timer);
-      this.states.set({});
-    } catch {
-      this.logoutError.set(true);
-    }
   }
 
   protected async submit(event: Event): Promise<void> {
@@ -112,7 +104,8 @@ export class PaperComposer {
           if (error instanceof HttpErrorResponse && error.status === 401) this.auth.expire();
           result = error instanceof HttpErrorResponse && error.status === 404 ? 'missing' : 'unavailable';
         }
-        if (!this.lifecycle.destroyed && this.draft.value().jobs.some((job) => job.id === id)) {
+        if (!this.lifecycle.destroyed && this.auth.state() === 'signed-in' &&
+            this.draft.value().jobs.some((job) => job.id === id)) {
           this.states.update((states) => ({ ...states, [id]: result }));
         }
       }));

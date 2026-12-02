@@ -1,5 +1,4 @@
 mod auth;
-mod compose_auth;
 mod error;
 mod export;
 pub(crate) mod feedback;
@@ -7,6 +6,7 @@ mod health;
 mod images;
 mod questions;
 mod render_jobs;
+mod site_auth;
 
 use std::sync::Arc;
 
@@ -72,11 +72,11 @@ pub(crate) fn router(
         .merge(questions::public_routes())
         .merge(images::public_routes())
         .route("/api/questions/{id}/export", get(export::download))
-        .merge(compose_auth::routes())
+        .merge(site_auth::routes())
         .merge(
             render_jobs::routes().route_layer(middleware::from_fn_with_state(
                 state.clone(),
-                compose_auth::require_account,
+                site_auth::require_account,
             )),
         )
         .merge(admin)

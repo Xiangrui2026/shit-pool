@@ -1,7 +1,7 @@
 import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { ComposeAuth } from '../../core/api/compose-auth';
+import { SiteAuth } from '../../core/api/site-auth';
 import { Question, QuestionsApi, Solution } from '../../core/api/questions-api';
 import { LatexContent } from '../../shared/latex/latex-content';
 import { QuestionRating } from '../../shared/question-rating/question-rating';
@@ -16,7 +16,7 @@ import { PAPER_LIMIT, PaperDraft } from '../compose/paper-draft';
 export class QuestionDetail {
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('detail');
   private readonly api = inject(QuestionsApi);
-  private readonly auth = inject(ComposeAuth);
+  private readonly auth = inject(SiteAuth);
   private readonly router = inject(Router);
   protected readonly draft = inject(PaperDraft);
   protected readonly question = signal<Question | null>(null);

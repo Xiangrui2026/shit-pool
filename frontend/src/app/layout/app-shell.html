@@ -13,7 +13,32 @@
       <a routerLink="/feedback" routerLinkActive="active" ariaCurrentWhenActive="page">反馈</a>
       <a routerLink="/about" routerLinkActive="active" ariaCurrentWhenActive="page">关于</a>
     </nav>
+    <nav class="masthead-account" aria-label="账号">
+      @switch (auth.state()) {
+        @case ('signed-in') {
+          <span>已登录</span>
+          <button type="button" [disabled]="loggingOut()" (click)="logout()">{{ loggingOut() ? '退出中…' : '退出登录' }}</button>
+        }
+        @case ('signed-out') {
+          <a [href]="auth.entry('login', path())">登录</a>
+          <a class="register" [href]="auth.entry('register', path())">注册</a>
+        }
+        @case ('unavailable') {
+          <button type="button" (click)="auth.check()">重试登录服务</button>
+        }
+      }
+    </nav>
   </div>
 </header>
-<main #main id="main-content" tabindex="-1"><router-outlet /></main>
+<main #main id="main-content" tabindex="-1">
+  @if (loginError() === 'unavailable') {
+    <p class="account-error" role="alert">暂时无法连接 MaggotIAM，请稍后重试。</p>
+  } @else if (loginError() === 'failed' && auth.state() !== 'signed-in') {
+    <p class="account-error" role="alert">登录或注册未完成，请重试。</p>
+  }
+  @if (logoutError()) {
+    <p class="account-error" role="alert">未能退出登录，请重试。</p>
+  }
+  <router-outlet />
+</main>
 <footer class="footer"><span>SHIT-Pool 石库</span><span>SHIT BANK</span></footer>

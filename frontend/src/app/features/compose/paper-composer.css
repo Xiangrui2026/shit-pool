@@ -11,8 +11,6 @@ h2 { margin: 4px 0 0; font-size: 1.25rem; }
 .access-panel p.error { color: #933444; }
 .access-panel button { margin-top: 12px; }
 .login-link { display: inline-flex; align-items: center; padding: 8px 14px; border-radius: 7px; text-decoration: none; }
-.account-controls { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 14px; }
-.account-controls + .workspace { margin-top: 10px; }
 .panel-heading, .question-heading, .job-heading, .form-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .pill { color: #4f3489; background: #f2ebff; padding: 5px 9px; border-radius: 20px; white-space: nowrap; font-size: .75rem; }
 .field { display: grid; gap: 7px; margin-top: 20px; font-size: .88rem; font-weight: 650; }

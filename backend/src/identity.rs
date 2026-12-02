@@ -24,6 +24,7 @@ pub(crate) struct Provider {
 #[derive(sqlx::FromRow)]
 pub(crate) struct LoginAttempt {
     pub state: String,
+    pub return_to: String,
     nonce: String,
     verifier: String,
 }
@@ -101,7 +102,11 @@ impl Provider {
         Ok(metadata)
     }
 
-    pub(crate) async fn begin(&self) -> Result<(Url, LoginAttempt), ()> {
+    pub(crate) async fn begin(
+        &self,
+        return_to: String,
+        register: bool,
+    ) -> Result<(Url, LoginAttempt), ()> {
         let client = CoreClient::from_provider_metadata(
             self.metadata().await?,
             self.client_id.clone(),
@@ -109,18 +114,24 @@ impl Provider {
         )
         .set_redirect_uri(self.callback.clone());
         let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
-        let (url, state, nonce) = client
+        let request = client
             .authorize_url(
                 CoreAuthenticationFlow::AuthorizationCode,
                 CsrfToken::new_random,
                 Nonce::new_random,
             )
-            .set_pkce_challenge(challenge)
-            .url();
+            .set_pkce_challenge(challenge);
+        let request = if register {
+            request.add_extra_param("prompt", "create")
+        } else {
+            request
+        };
+        let (url, state, nonce) = request.url();
         Ok((
             url,
             LoginAttempt {
                 state: state.secret().clone(),
+                return_to,
                 nonce: nonce.secret().clone(),
                 verifier: verifier.secret().clone(),
             },
@@ -191,13 +202,14 @@ pub(crate) async fn save_attempt(
         .execute(pool)
         .await?;
     sqlx::query(
-        "INSERT INTO compose_login_attempts (browser_hash, state, nonce, verifier, expires_at)
-         VALUES ($1, $2, $3, $4, now() + interval '5 minutes')",
+        "INSERT INTO compose_login_attempts (browser_hash, state, nonce, verifier, return_to, expires_at)
+         VALUES ($1, $2, $3, $4, $5, now() + interval '5 minutes')",
     )
     .bind(digest(browser).as_slice())
     .bind(attempt.state)
     .bind(attempt.nonce)
     .bind(attempt.verifier)
+    .bind(attempt.return_to)
     .execute(pool)
     .await?;
     Ok(())
@@ -211,7 +223,7 @@ pub(crate) async fn consume_attempt(
     sqlx::query_as(
         "DELETE FROM compose_login_attempts
          WHERE browser_hash = $1 AND state = $2 AND expires_at > now()
-         RETURNING state, nonce, verifier",
+         RETURNING state, nonce, verifier, return_to",
     )
     .bind(digest(browser).as_slice())
     .bind(state)

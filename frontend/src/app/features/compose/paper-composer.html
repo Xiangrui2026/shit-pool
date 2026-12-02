@@ -18,18 +18,11 @@
     <section class="panel access-panel" aria-labelledby="access-heading">
       <h2 id="access-heading">登录后组卷</h2>
       <p>使用 MaggotIAM 账号选题、生成试卷及下载 PDF。</p>
-      @if (loginError()) {
-        <p class="error" role="alert">{{ loginError() === 'unavailable' ? '暂时无法连接 MaggotIAM，请稍后重试。' : '登录未完成，请重新登录。' }}</p>
-      }
-      <a class="primary login-link" [href]="auth.loginUrl">使用 MaggotIAM 登录</a>
+      <a class="primary login-link" [href]="auth.entry('login', '/compose')">使用 MaggotIAM 登录</a>
     </section>
   }
 }
 @if (auth.state() === 'signed-in') {
-<div class="account-controls">
-  @if (logoutError()) { <span class="error" role="alert">未能退出，请重试。</span> }
-  <button type="button" (click)="logout()">退出石库</button>
-</div>
 @let paper = draft.value();
 <div class="workspace">
   <section class="panel" aria-labelledby="draft-heading">

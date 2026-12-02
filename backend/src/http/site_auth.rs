@@ -6,6 +6,7 @@ use axum::{
     response::{IntoResponse, Redirect, Response},
     routing::{get, post},
 };
+use openidconnect::reqwest::Url;
 use serde::Deserialize;
 
 use super::{AppState, error::ApiError};
@@ -15,8 +16,12 @@ const COMPOSE: &str = "/compose";
 
 pub(super) fn routes() -> Router<AppState> {
     Router::new()
+        .route("/api/auth/session", get(session))
+        .route("/api/auth/login", get(login))
+        .route("/api/auth/register", get(register))
+        .route("/api/auth/logout", post(logout))
         .route("/api/compose-auth/session", get(session))
-        .route("/api/compose-auth/login", get(login))
+        .route("/api/compose-auth/login", get(compose_login))
         .route("/api/compose-auth/callback", get(callback))
         .route("/api/compose-auth/logout", post(logout))
 }
@@ -49,12 +54,36 @@ async fn session(State(state): State<AppState>, headers: HeaderMap) -> Result<Re
     }))))
 }
 
-async fn login(State(state): State<AppState>) -> Result<Response, ApiError> {
-    let provider = provider(&state)?;
+#[derive(Deserialize)]
+struct Entry {
+    return_to: Option<String>,
+}
+
+async fn login(
+    State(state): State<AppState>,
+    Query(query): Query<Entry>,
+) -> Result<Response, ApiError> {
+    start(&state, query.return_to.as_deref().unwrap_or("/"), false).await
+}
+
+async fn register(
+    State(state): State<AppState>,
+    Query(query): Query<Entry>,
+) -> Result<Response, ApiError> {
+    start(&state, query.return_to.as_deref().unwrap_or("/"), true).await
+}
+
+async fn compose_login(State(state): State<AppState>) -> Result<Response, ApiError> {
+    start(&state, COMPOSE, false).await
+}
+
+async fn start(state: &AppState, destination: &str, register: bool) -> Result<Response, ApiError> {
+    let provider = provider(state)?;
     let pool = state.pool()?;
-    let (url, attempt) = match provider.begin().await {
+    let destination = return_path(&provider.origin, destination, None);
+    let (url, attempt) = match provider.begin(destination.clone(), register).await {
         Ok(login) => login,
-        Err(()) => return Ok(uncached(Redirect::to("/compose?login=unavailable"))),
+        Err(()) => return Ok(redirect_back(provider, &destination, Some("unavailable"))),
     };
     let browser = identity::random_token().map_err(|_| unavailable())?;
     identity::save_attempt(pool, &browser, attempt).await?;
@@ -76,31 +105,78 @@ async fn callback(
 ) -> Result<Response, ApiError> {
     let provider = provider(&state)?;
     let pool = state.pool()?;
-    let mut response = uncached(Redirect::to("/compose?login=failed"));
-    set_cookie(&mut response, provider, "login", "", 0);
-    let (Some(browser), Some(code), Some(returned_state)) =
-        (cookie(&headers, provider, "login"), query.code, query.state)
+    let (Some(browser), Some(returned_state)) = (cookie(&headers, provider, "login"), query.state)
     else {
-        return Ok(response);
+        return Ok(redirect_back(provider, "/", Some("failed")));
     };
-    if code.is_empty() || code.len() > 4096 || returned_state.len() > 128 {
-        return Ok(response);
+    if returned_state.len() > 128 {
+        return Ok(redirect_back(provider, "/", Some("failed")));
     }
     let Some(attempt) = identity::consume_attempt(pool, browser, &returned_state).await? else {
-        return Ok(response);
+        return Ok(redirect_back(provider, "/", Some("failed")));
+    };
+    let destination = attempt.return_to.clone();
+    let failed = || {
+        let mut response = redirect_back(provider, &destination, Some("failed"));
+        set_cookie(&mut response, provider, "login", "", 0);
+        response
+    };
+    let Some(code) = query
+        .code
+        .filter(|code| !code.is_empty() && code.len() <= 4096)
+    else {
+        return Ok(failed());
     };
     let Ok(account) = provider.verify(code, attempt).await else {
-        return Ok(response);
+        return Ok(failed());
     };
     let token = identity::random_token().map_err(|_| unavailable())?;
     identity::save_session(pool, &token, &account).await?;
     if let Some(previous) = cookie(&headers, provider, "session") {
         identity::forget_session(pool, previous).await?;
     }
-    let mut response = uncached(Redirect::to(COMPOSE));
+    let mut response = redirect_back(provider, &destination, None);
     set_cookie(&mut response, provider, "login", "", 0);
     set_cookie(&mut response, provider, "session", &token, 7200);
     Ok(response)
+}
+
+fn redirect_back(provider: &Provider, destination: &str, error: Option<&str>) -> Response {
+    let path = return_path(&provider.origin, destination, error);
+    uncached(Redirect::to(&path))
+}
+
+fn return_path(origin: &str, destination: &str, error: Option<&str>) -> String {
+    let local = destination.len() <= 2048
+        && destination.starts_with('/')
+        && !destination.starts_with("//")
+        && !destination.contains('\\')
+        && !destination.chars().any(char::is_control);
+    let root = Url::parse(origin).expect("validated site origin");
+    let mut url = local
+        .then(|| root.join(destination).ok())
+        .flatten()
+        .filter(|url| {
+            url.origin() == root.origin()
+                && !url.path().starts_with("//")
+                && url.path() != "/api"
+                && !url.path().starts_with("/api/")
+        })
+        .unwrap_or(root);
+    let fields: Vec<_> = url
+        .query_pairs()
+        .filter(|(name, _)| name != "login")
+        .map(|(name, value)| (name.into_owned(), value.into_owned()))
+        .collect();
+    url.set_query(None);
+    if !fields.is_empty() || error.is_some() {
+        let mut query = url.query_pairs_mut();
+        query.extend_pairs(fields);
+        if let Some(error) = error {
+            query.append_pair("login", error);
+        }
+    }
+    url.as_str()[origin.len()..].to_owned()
 }
 
 async fn logout(State(state): State<AppState>, headers: HeaderMap) -> Result<Response, ApiError> {
@@ -187,4 +263,41 @@ fn uncached(body: impl IntoResponse) -> Response {
 
 fn unavailable() -> ApiError {
     ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "compose_login_unavailable")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::return_path;
+
+    const ORIGIN: &str = "https://www.shitpool.click";
+
+    #[test]
+    fn returns_to_the_current_page_with_search_and_fragment() {
+        assert_eq!(
+            return_path(ORIGIN, "/search?q=integral&login=failed#results", None),
+            "/search?q=integral#results"
+        );
+        assert_eq!(
+            return_path(ORIGIN, "/papers?source=2026#questions", Some("failed")),
+            "/papers?source=2026&login=failed#questions"
+        );
+    }
+
+    #[test]
+    fn authentication_only_redirects_to_local_pages() {
+        for destination in [
+            "https://elsewhere.example/",
+            "//elsewhere.example/",
+            "/\\elsewhere.example/",
+            "/a/..//elsewhere.example/",
+            "/api/auth/login",
+            "/\t/elsewhere.example/",
+        ] {
+            assert_eq!(
+                return_path(ORIGIN, destination, None),
+                "/",
+                "{destination:?}"
+            );
+        }
+    }
 }

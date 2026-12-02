@@ -5,7 +5,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, combineLatest, distinctUntilChanged, map, of, startWith, Subject, switchMap } from 'rxjs';
 
 import { Paper, Question, QuestionsApi } from '../../core/api/questions-api';
-import { ComposeAuth } from '../../core/api/compose-auth';
+import { SiteAuth } from '../../core/api/site-auth';
 import { LatexContent } from '../../shared/latex/latex-content';
 import { QuestionRating } from '../../shared/question-rating/question-rating';
 import { PAPER_LIMIT, PaperDraft } from '../compose/paper-draft';
@@ -27,7 +27,7 @@ export class PaperBrowser {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly draft = inject(PaperDraft);
-  private readonly auth = inject(ComposeAuth);
+  private readonly auth = inject(SiteAuth);
   private readonly reloadPapers = new Subject<void>();
   private readonly reloadQuestions = new Subject<void>();
 
