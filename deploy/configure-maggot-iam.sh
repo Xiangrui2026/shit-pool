@@ -55,6 +55,17 @@ else
     ' <<< "$clients" >/dev/null
 fi
 
+client_settings=$(admin get "clients/$id" -r "$realm")
+if ! jq -e '
+    ((.defaultClientScopes // []) + (.optionalClientScopes // [])) | index("profile") != null
+' <<< "$client_settings" >/dev/null; then
+    profile=$(admin get client-scopes -r "$realm" | jq -er '
+        .[] | select(.name == "profile" and .protocol == "openid-connect") | .id
+    ')
+    [[ $profile =~ ^[0-9a-f-]{36}$ ]]
+    admin update "clients/$id/optional-client-scopes/$profile" -r "$realm" -n
+fi
+
 secret=$(admin get "clients/$id/client-secret" -r "$realm" | jq -er '.value')
 [[ $secret =~ ^[A-Za-z0-9_-]{16,}$ ]]
 awk '!/^SHIT_POOL_(OIDC_ISSUER|OIDC_CLIENT_ID|OIDC_CLIENT_SECRET|WEB_ORIGIN)=/' "$env_file" > "$staged"
