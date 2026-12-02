@@ -1,0 +1,39 @@
+<button class="trigger" type="button" aria-haspopup="dialog" [class.collected]="collected()" (click)="open()">
+  <svg aria-hidden="true"><use href="icons.svg#bookmark" /></svg>
+  <span aria-live="polite">{{ collected() ? '已收藏' : '收藏' }}</span>
+</button>
+
+<dialog #picker aria-label="选择收藏夹" (click)="close($event)">
+  <div class="sheet">
+    <header>
+      <h2>选择收藏夹</h2>
+      <button class="close" type="button" aria-label="关闭收藏夹选择" autofocus (click)="close()">
+        <svg aria-hidden="true"><use href="icons.svg#close" /></svg>
+      </button>
+    </header>
+    <div class="folders" [attr.aria-busy]="loading() || saving() !== null">
+      @if (loading()) {
+        <p role="status">正在读取收藏夹…</p>
+      } @else if (auth.state() === 'signed-out') {
+        <a class="login" [href]="loginUrl()">登录后收藏</a>
+      } @else if (auth.state() === 'unavailable') {
+        <p>暂时无法连接登录服务。 <button class="retry" type="button" (click)="load()">重试</button></p>
+      } @else if (choices().length) {
+        <ul>
+          @for (entry of choices(); track entry.folder.id) {
+            <li>
+              <button class="folder" type="button" [class.saved]="entry.folder.saved" [disabled]="saving() !== null"
+                (click)="select(entry.folder)">
+                <span>{{ entry.path }}</span>
+                <small>{{ saving() === entry.folder.id ? '处理中…' : entry.folder.saved ? '取消收藏' : '收藏' }}</small>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+      @if (error()) {
+        <p class="error" role="alert">{{ error() }} @if (!choices().length) { <button class="retry" type="button" (click)="load()">重试</button> }</p>
+      }
+    </div>
+  </div>
+</dialog>

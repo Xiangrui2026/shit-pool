@@ -50,7 +50,10 @@
                     [attr.aria-label]="'查看题目 ' + item.id + ' 详情'" (click)="detail.open(item.id)">
                     查看详情 <svg aria-hidden="true"><use href="icons.svg#arrow" /></svg>
                   </button>
-                  <app-question-rating [questionId]="item.id" [score]="item.score" />
+                  <div class="question-card-tools">
+                    <app-question-rating [questionId]="item.id" [score]="item.score" />
+                    <app-favorite-picker [questionId]="item.id" />
+                  </div>
                 </footer>
               </div>
             </li>

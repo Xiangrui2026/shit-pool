@@ -1,0 +1,78 @@
+:host { display: inline-block; max-width: 100%; }
+button { color: inherit; cursor: pointer; }
+button:disabled { opacity: .65; cursor: wait; }
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 42px;
+  padding-inline: 9px;
+  border: 1px solid #e6def0;
+  border-radius: 8px;
+  background: #fcfaff;
+  color: #5c4a7b;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.trigger:hover, .trigger.collected { background: #ece4fa; color: #553098; }
+.trigger svg { fill: none; }
+.trigger.collected svg { fill: currentColor; }
+svg { flex: none; width: 16px; height: 16px; }
+dialog {
+  width: min(420px, calc(100% - 28px));
+  max-height: min(480px, calc(100dvh - 32px));
+  padding: 0;
+  border: 1px solid #dfd6ed;
+  border-radius: 14px;
+  background: var(--surface);
+  color: #211d39;
+  box-shadow: 0 18px 56px #1d133952;
+}
+dialog::backdrop { background: #19162977; }
+header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 15px;
+  border-bottom: 1px solid var(--line);
+  background: #fcfaff;
+}
+h2 { margin: 0; font-size: 17px; }
+.close {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid #e2d9ed;
+  border-radius: 8px;
+  background: #fff;
+}
+.close:hover { background: #f3eeff; }
+.folders { padding: 10px; }
+ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.folder {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 46px;
+  padding: 7px 10px;
+  border: 1px solid #ede7f4;
+  border-radius: 8px;
+  background: #fff;
+  text-align: start;
+  font-size: 13px;
+}
+.folder:hover, .folder.saved { background: #f4eefb; }
+.folder > span { min-width: 0; overflow-wrap: anywhere; }
+.folder small { flex: none; color: #5d3c95; font-weight: 700; }
+p, .login { margin: 7px; font-size: 13px; }
+.login, .retry { color: #6143ae; text-decoration: underline; }
+.login { display: inline-flex; min-height: 40px; align-items: center; }
+.retry { border: 0; background: transparent; }
+.error { color: #9c2343; }

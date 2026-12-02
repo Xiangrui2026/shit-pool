@@ -88,7 +88,10 @@
               (click)="detail.open(item)">
               查看详情 <svg aria-hidden="true"><use href="icons.svg#arrow" /></svg>
             </button>
-            <app-question-rating [questionId]="item.id" [score]="item.score" />
+            <div class="question-card-tools">
+              <app-question-rating [questionId]="item.id" [score]="item.score" />
+              <app-favorite-picker [questionId]="item.id" />
+            </div>
           </footer>
         </article>
       }

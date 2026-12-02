@@ -78,7 +78,10 @@
                 <button class="details" type="button" aria-haspopup="dialog" [attr.aria-label]="'查看题目 ' + question.id + ' 详情'" (click)="detail.open(question)">
                   查看详情 <svg aria-hidden="true"><use href="icons.svg#arrow" /></svg>
                 </button>
-                <app-question-rating [questionId]="question.id" [score]="question.score" />
+                <div class="question-card-tools">
+                  <app-question-rating [questionId]="question.id" [score]="question.score" />
+                  <app-favorite-picker [questionId]="question.id" />
+                </div>
               </footer>
             </li>
           }

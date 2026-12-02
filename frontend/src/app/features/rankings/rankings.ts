@@ -6,6 +6,7 @@ import { QuestionsApi, RankOrder, RankedQuestion, Tag, TagMatch } from '../../co
 import { LatexContent } from '../../shared/latex/latex-content';
 import { QuestionRating } from '../../shared/question-rating/question-rating';
 import { QuestionRatings } from '../../shared/question-rating/question-ratings';
+import { FavoritePicker } from '../favorites/favorite-picker';
 import { QuestionDetail } from '../question-search/question-detail';
 import { TagFilter } from '../question-search/tag-filter';
 
@@ -21,7 +22,7 @@ type RankingState =
 
 @Component({
   selector: 'app-rankings',
-  imports: [LatexContent, QuestionRating, QuestionDetail, TagFilter],
+  imports: [LatexContent, QuestionRating, QuestionDetail, TagFilter, FavoritePicker],
   templateUrl: './rankings.html',
   styleUrl: './rankings.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

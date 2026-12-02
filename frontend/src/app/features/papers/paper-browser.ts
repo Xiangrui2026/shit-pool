@@ -9,6 +9,7 @@ import { SiteAuth } from '../../core/api/site-auth';
 import { LatexContent } from '../../shared/latex/latex-content';
 import { QuestionRating } from '../../shared/question-rating/question-rating';
 import { PAPER_LIMIT, PaperDraft } from '../compose/paper-draft';
+import { FavoritePicker } from '../favorites/favorite-picker';
 import { QuestionDetail } from '../question-search/question-detail';
 
 type LoadState<T> =
@@ -18,7 +19,7 @@ type LoadState<T> =
 
 @Component({
   selector: 'app-paper-browser',
-  imports: [RouterLink, LatexContent, QuestionDetail, QuestionRating],
+  imports: [RouterLink, LatexContent, QuestionDetail, QuestionRating, FavoritePicker],
   templateUrl: './paper-browser.html',
   styleUrl: './paper-browser.css',
 })
