@@ -33,10 +33,11 @@
 </section>
 
 <ng-template #solutionForm>
-  <form class="solution-form" (submit)="save($event)">
+  <form class="solution-form" (submit)="save($event, bodyEditor)">
     <fieldset [disabled]="busy() || disabled()">
       <label>解答标题<input name="title" [value]="form.title" maxlength="120" required /></label>
-      <label>解答正文（LaTeX）<textarea name="body" [value]="form.body" maxlength="8000" rows="5" required></textarea></label>
+      <app-tex-editor #bodyEditor label="解答正文（LaTeX）" [(value)]="form.body" [maxLength]="8000"
+        [required]="true" [disabled]="busy() || disabled()" />
       <label class="checkbox"><input type="checkbox" name="make_default" />设为默认解答</label>
       <div class="button-row">
         <button type="button" (click)="editing.set(null)">取消</button>

@@ -5,10 +5,11 @@ import { Component, DestroyRef, effect, inject, input, output, signal } from '@a
 import { AdminQuestionsApi, SolutionEdit } from '../../core/api/admin-questions-api';
 import { Solution } from '../../core/api/questions-api';
 import { LatexContent } from '../../shared/latex/latex-content';
+import { TexEditor } from '../../shared/latex/tex-editor';
 
 @Component({
   selector: 'app-solutions-admin',
-  imports: [LatexContent, NgTemplateOutlet],
+  imports: [LatexContent, NgTemplateOutlet, TexEditor],
   templateUrl: './solutions-admin.html',
   styleUrl: './questions-admin.css',
 })
@@ -42,14 +43,14 @@ export class SolutionsAdmin {
     this.form = { title: solution?.title ?? '', body: solution?.body ?? '' };
   }
 
-  protected async save(event: SubmitEvent): Promise<void> {
+  protected async save(event: SubmitEvent, editor: TexEditor): Promise<void> {
     event.preventDefault();
     const choice = this.editing();
-    if (choice === null || !(event.currentTarget instanceof HTMLFormElement)) return;
+    if (choice === null || !(event.currentTarget instanceof HTMLFormElement) || !editor.validate()) return;
     const data = new FormData(event.currentTarget);
     await this.write((question) => this.api.saveSolution(question, choice === 'new' ? null : choice, {
       title: String(data.get('title') ?? ''),
-      body: String(data.get('body') ?? ''),
+      body: this.form.body,
       make_default: data.has('make_default'),
     }));
   }

@@ -5,6 +5,7 @@ import { AdminQuestionsApi, QuestionEdit } from '../../core/api/admin-questions-
 import { Question, QuestionDetails } from '../../core/api/questions-api';
 import { SiteAuth } from '../../core/api/site-auth';
 import { LatexContent } from '../../shared/latex/latex-content';
+import { TexEditor } from '../../shared/latex/tex-editor';
 import { SolutionsAdmin } from './solutions-admin';
 
 const FIELDS: Record<string, string> = {
@@ -21,7 +22,7 @@ const emptyQuestion = (): QuestionEdit => ({ category: '', source: '', original_
 
 @Component({
   selector: 'app-questions-admin',
-  imports: [LatexContent, SolutionsAdmin],
+  imports: [LatexContent, SolutionsAdmin, TexEditor],
   templateUrl: './questions-admin.html',
   styleUrl: './questions-admin.css',
 })
@@ -119,16 +120,16 @@ export class QuestionsAdmin {
     this.showEditor();
   }
 
-  protected async save(event: SubmitEvent): Promise<void> {
+  protected async save(event: SubmitEvent, editor: TexEditor): Promise<void> {
     event.preventDefault();
-    if (!(event.currentTarget instanceof HTMLFormElement)) return;
+    if (!(event.currentTarget instanceof HTMLFormElement) || !editor.validate()) return;
     const data = new FormData(event.currentTarget);
     const number = String(data.get('original_number') ?? '');
     const question: QuestionEdit = {
       category: String(data.get('category') ?? ''),
       original_number: number ? Number(number) : null,
       source: String(data.get('source') ?? ''),
-      stem: String(data.get('stem') ?? ''),
+      stem: this.form.stem,
       tags: String(data.get('tags') ?? ''),
       notes: String(data.get('notes') ?? ''),
     };
