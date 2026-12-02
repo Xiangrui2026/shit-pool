@@ -11,7 +11,7 @@ use crate::{
     storage::{FileKey, FileStore},
 };
 
-pub(crate) use repository::{JobStatus, enqueue, status};
+pub(crate) use repository::{JobStatus, RetryResult, enqueue, history, retry, status};
 pub(crate) use worker::run;
 
 pub(crate) const MAX_QUESTIONS: usize = 40;

@@ -11,18 +11,22 @@
 }
 button, output { padding: 5px 8px; }
 button {
-  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 42px;
   border: 0;
   background: transparent;
   color: #5c4a7b;
   font-weight: 650;
   cursor: pointer;
 }
-button span { margin-inline-end: 2px; }
+button svg { width: 15px; height: 15px; }
 button:focus-visible { outline-offset: -3px; }
 button:disabled { opacity: .64; cursor: wait; }
-.star:hover:not(:disabled) { background: #ecf7ef; color: #245e45; }
-.dislike:hover:not(:disabled) { background: #faedf2; color: #853344; }
+.star:hover:not(:disabled), .star[aria-pressed='true'] { background: #fde6e9; color: #b51637; }
+.dislike:hover:not(:disabled), .dislike[aria-pressed='true'] { background: #ede7f8; color: #533c78; }
+button[aria-pressed='true'] svg { fill: currentColor; }
 output {
   min-width: 36px;
   border-inline: 1px solid #e6def0;
@@ -34,3 +38,4 @@ output {
 output.positive { color: #246348; }
 output.negative, p { color: #90364b; }
 p { margin: 4px 0 0; font-size: 11px; }
+p a { text-decoration: underline; }

@@ -1,12 +1,17 @@
 <div class="rating" role="group" aria-label="评石">
-  <button type="button" class="star" aria-label="Star，加 1 分" [disabled]="pending()" (click)="vote('star')">
-    <span aria-hidden="true">☆</span> Star
+  <button type="button" class="star" [attr.aria-pressed]="selected() === 'star'" [disabled]="pending()" (click)="vote('star')">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+      <path d="M7 10v10H3V10h4Zm0 1 5-7a2 2 0 0 1 2 2v4h5a2 2 0 0 1 2 2l-1 6a2 2 0 0 1-2 2H7"/>
+    </svg> 点赞
   </button>
   <output aria-label="评分" [class.positive]="displayedScore() > 0" [class.negative]="displayedScore() < 0">
     {{ displayedScore() > 0 ? '+' : '' }}{{ displayedScore() }}
   </output>
-  <button type="button" class="dislike" aria-label="Dislike，减 1 分" [disabled]="pending()" (click)="vote('dislike')">
-    Dislike
+  <button type="button" class="dislike" [attr.aria-pressed]="selected() === 'dislike'" [disabled]="pending()" (click)="vote('dislike')">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+      <path d="M17 14V4h4v10h-4Zm0-1-5 7a2 2 0 0 1-2-2v-4H5a2 2 0 0 1-2-2l1-6a2 2 0 0 1 2-2h11"/>
+    </svg> 点踩
   </button>
 </div>
-@if (error()) { <p role="status">暂时无法确认评分，请刷新后查看。</p> }
+@if (loginRequired()) { <p role="status"><a [href]="loginUrl()">登录后投票</a></p> }
+@if (error()) { <p role="status">暂时无法确认投票，请稍后重试。</p> }

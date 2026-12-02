@@ -33,7 +33,7 @@ pub(crate) async fn run(
             let artifacts = artifacts.clone();
             let key = id.clone();
             match tokio::task::spawn_blocking(move || artifacts.remove(&key)).await? {
-                Ok(()) => repository::forget(&pool, &id).await?,
+                Ok(()) => repository::mark_artifacts_removed(&pool, &id).await?,
                 Err(error) => eprintln!("Could not remove expired render artifacts: {error}"),
             }
         }

@@ -23,6 +23,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/compose/paper-composer').then((module) => module.PaperComposer),
   },
   {
+    path: 'favorites',
+    title: '我的收藏 · SHIT-Pool 石库',
+    loadComponent: () => import('./features/favorites/favorites').then((module) => module.Favorites),
+  },
+  {
     path: 'feedback',
     title: '反馈问题 · SHIT-Pool 石库',
     loadComponent: () => import('./features/site-info/feedback').then((module) => module.Feedback),

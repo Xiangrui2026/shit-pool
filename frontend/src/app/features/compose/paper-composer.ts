@@ -1,17 +1,17 @@
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { SiteAuth } from '../../core/api/site-auth';
-import { PaperFile, RenderJob, RenderJobsApi } from '../../core/api/render-jobs-api';
+import { PaperFile, RenderJob, RenderJobsApi, RenderStatus } from '../../core/api/render-jobs-api';
 import { LatexContent } from '../../shared/latex/latex-content';
 import { PAPER_LIMIT, PaperDraft } from './paper-draft';
-
-type JobView = RenderJob | 'missing' | 'unavailable';
 
 const ERROR_LABELS: Record<string, string> = {
   render_disabled: '此站点尚未开启排版，可以继续在本地组卷。',
   render_queue_full: '排版队列已满，请稍后再试。',
+  render_retry_not_ready: '任务仍在排版或文件仍可下载，请先刷新记录。',
   paper_question_unavailable: '有题目已不在题库中，请移除后重试。',
   invalid_paper_title: '请输入有效的卷名。',
   invalid_paper_questions: '题目列表无效，请检查选题。',
@@ -29,7 +29,7 @@ const ERROR_LABELS: Record<string, string> = {
 
 @Component({
   selector: 'app-paper-composer',
-  imports: [RouterLink, LatexContent],
+  imports: [RouterLink, LatexContent, DatePipe],
   templateUrl: './paper-composer.html',
   styleUrl: './paper-composer.css',
 })
@@ -39,7 +39,12 @@ export class PaperComposer {
   protected readonly limit = PAPER_LIMIT;
   protected readonly sending = signal(false);
   protected readonly submitError = signal('');
-  protected readonly states = signal<Record<string, JobView>>({});
+  protected readonly jobs = signal<RenderJob[]>([]);
+  protected readonly page = signal(1);
+  protected readonly hasNext = signal(false);
+  protected readonly historyLoading = signal(false);
+  protected readonly historyError = signal('');
+  protected readonly retrying = signal<string | null>(null);
   protected readonly canSubmit = computed(() => {
     const { title, items } = this.draft.value();
     return this.auth.state() === 'signed-in' && title.trim().length > 0 && items.length > 0 && !this.sending();
@@ -47,20 +52,25 @@ export class PaperComposer {
   private readonly api = inject(RenderJobsApi);
   private readonly lifecycle = inject(DestroyRef);
   private timer: ReturnType<typeof setTimeout> | undefined;
-  private checking = false;
+  private historyRequest = 0;
 
   constructor() {
     this.lifecycle.onDestroy(() => clearTimeout(this.timer));
     effect(() => {
-      if (this.auth.state() === 'signed-in') return;
+      if (this.auth.state() === 'signed-in') {
+        void this.refresh(1);
+        return;
+      }
       clearTimeout(this.timer);
-      this.states.set({});
+      this.historyRequest++;
+      this.jobs.set([]);
+      this.page.set(1);
     });
     void this.checkSession();
   }
 
   protected async checkSession(): Promise<void> {
-    if (await this.auth.check()) await this.refresh();
+    await this.auth.check();
   }
 
   protected async submit(event: Event): Promise<void> {
@@ -72,10 +82,9 @@ export class PaperComposer {
     this.submitError.set('');
     try {
       const job = await this.api.submit(sentTitle, submitted.items.map((item) => item.id));
-      this.draft.recordSubmission({ id: job.id, title: sentTitle }, submitted);
+      this.draft.clearSubmitted(submitted);
       if (this.lifecycle.destroyed) return;
-      this.states.update((states) => ({ ...states, [job.id]: job }));
-      this.schedule();
+      this.showNewJob(job);
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 401) this.auth.expire();
       if (!this.lifecycle.destroyed) this.submitError.set(this.errorLabel(
@@ -87,39 +96,52 @@ export class PaperComposer {
     }
   }
 
-  protected async refresh(): Promise<void> {
-    if (this.checking || this.lifecycle.destroyed || this.auth.state() !== 'signed-in') return;
-    this.checking = true;
+  protected async refresh(page = this.page(), quiet = false): Promise<void> {
+    if (this.lifecycle.destroyed || this.auth.state() !== 'signed-in') return;
+    const request = ++this.historyRequest;
     clearTimeout(this.timer);
+    this.historyLoading.set(!quiet);
     try {
-      const jobs = this.draft.value().jobs.filter(({ id }) => {
-        const state = this.states()[id];
-        return state !== 'missing' && (typeof state !== 'object' || state.status !== 'failed');
-      });
-      await Promise.all(jobs.map(async ({ id }) => {
-        let result: JobView;
-        try {
-          result = await this.api.status(id);
-        } catch (error) {
-          if (error instanceof HttpErrorResponse && error.status === 401) this.auth.expire();
-          result = error instanceof HttpErrorResponse && error.status === 404 ? 'missing' : 'unavailable';
-        }
-        if (!this.lifecycle.destroyed && this.auth.state() === 'signed-in' &&
-            this.draft.value().jobs.some((job) => job.id === id)) {
-          this.states.update((states) => ({ ...states, [id]: result }));
-        }
-      }));
+      const result = await this.api.history(page);
+      if (request !== this.historyRequest || this.lifecycle.destroyed || this.auth.state() !== 'signed-in') return;
+      this.jobs.set(result.items);
+      this.page.set(page);
+      this.hasNext.set(result.has_next);
+      this.historyError.set('');
+    } catch (error) {
+      if (request === this.historyRequest && !this.lifecycle.destroyed) {
+        if (error instanceof HttpErrorResponse && error.status === 401) this.auth.expire();
+        this.historyError.set('暂时无法读取排版记录，请刷新重试。');
+      }
     } finally {
-      this.checking = false;
-      this.schedule();
+      if (request === this.historyRequest && !this.lifecycle.destroyed) {
+        this.historyLoading.set(false);
+        this.schedule();
+      }
     }
   }
 
-  protected label(state: JobView | undefined): string {
-    if (!state) return '正在查询';
-    if (state === 'missing') return '任务已过期或不存在';
-    if (state === 'unavailable') return '暂时无法查询';
-    return { queued: '排队中', running: '排版中', completed: '可下载', failed: '排版失败' }[state.status];
+  protected async retry(job: RenderJob): Promise<void> {
+    if (this.retrying()) return;
+    this.retrying.set(job.id);
+    this.historyError.set('');
+    try {
+      const next = await this.api.retry(job.id);
+      if (!this.lifecycle.destroyed) this.showNewJob(next);
+    } catch (error) {
+      if (this.lifecycle.destroyed) return;
+      if (error instanceof HttpErrorResponse && error.status === 401) this.auth.expire();
+      this.historyError.set(this.errorLabel(
+        error instanceof HttpErrorResponse ? error.error?.error : null,
+        '暂时无法再次排版，请稍后重试。',
+      ));
+    } finally {
+      if (!this.lifecycle.destroyed) this.retrying.set(null);
+    }
+  }
+
+  protected label(state: RenderStatus): string {
+    return { queued: '排队中', running: '排版中', completed: '可下载', failed: '排版失败', expired: '文件已过期' }[state];
   }
 
   protected errorLabel(code: string | null, fallback = '排版未完成。'): string {
@@ -130,17 +152,23 @@ export class PaperComposer {
     return this.api.downloadUrl(id, file);
   }
 
-  protected result(state: JobView | undefined): RenderJob | null {
-    return typeof state === 'object' ? state : null;
+  private showNewJob(job: RenderJob): void {
+    if (this.auth.state() !== 'signed-in') return;
+    this.page.set(1);
+    this.jobs.update((items) => [job, ...items.filter(({ id }) => id !== job.id)].slice(0, 20));
+    void this.refresh(1, true);
   }
 
   private schedule(): void {
     clearTimeout(this.timer);
     if (this.lifecycle.destroyed || this.auth.state() !== 'signed-in') return;
-    const pending = this.draft.value().jobs.some(({ id }) => {
-      const state = this.states()[id];
-      return !state || state === 'unavailable' || typeof state === 'object' && ['queued', 'running'].includes(state.status);
-    });
-    if (pending) this.timer = setTimeout(() => void this.refresh(), 3000);
+    const jobs = this.jobs();
+    const pending = jobs.some(({ status }) => status === 'queued' || status === 'running');
+    const deadlines = jobs.filter(({ status, download_until_ms }) => status === 'completed' && download_until_ms != null)
+      .map(({ download_until_ms }) => download_until_ms!);
+    if (pending || deadlines.length) {
+      const delay = pending ? 3000 : Math.max(2000, Math.min(...deadlines) - Date.now() + 500);
+      this.timer = setTimeout(() => void this.refresh(this.page(), true), delay);
+    }
   }
 }

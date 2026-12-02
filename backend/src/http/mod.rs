@@ -1,6 +1,7 @@
 mod auth;
 mod error;
 mod export;
+mod favorites;
 pub(crate) mod feedback;
 mod health;
 mod images;
@@ -16,6 +17,7 @@ use axum::{
     middleware,
     routing::{MethodRouter, get},
 };
+use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
 use crate::{identity::Provider, images::ImageStore, render_jobs::Artifacts};
@@ -23,6 +25,31 @@ use crate::{identity::Provider, images::ImageStore, render_jobs::Artifacts};
 use self::error::ApiError;
 
 type AdminRoute = (&'static str, MethodRouter<AppState>);
+
+#[derive(Deserialize)]
+struct PageQuery {
+    page: Option<u32>,
+}
+
+#[derive(Serialize)]
+struct Page<T> {
+    items: Vec<T>,
+    has_next: bool,
+}
+
+impl<T> Page<T> {
+    const SIZE: i64 = 20;
+
+    fn offset(query: PageQuery) -> i64 {
+        i64::from(query.page.unwrap_or(1).saturating_sub(1)) * Self::SIZE
+    }
+
+    fn from_rows(mut items: Vec<T>) -> Self {
+        let has_next = items.len() as i64 > Self::SIZE;
+        items.truncate(Self::SIZE as usize);
+        Self { items, has_next }
+    }
+}
 
 #[derive(Clone)]
 struct AppState {
@@ -73,6 +100,14 @@ pub(crate) fn router(
         .merge(images::public_routes())
         .route("/api/questions/{id}/export", get(export::download))
         .merge(site_auth::routes())
+        .merge(
+            favorites::routes()
+                .merge(questions::personal_routes())
+                .route_layer(middleware::from_fn_with_state(
+                    state.clone(),
+                    site_auth::require_user,
+                )),
+        )
         .merge(
             render_jobs::routes().route_layer(middleware::from_fn_with_state(
                 state.clone(),

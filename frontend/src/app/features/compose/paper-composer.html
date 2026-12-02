@@ -61,12 +61,12 @@
       } @else {
         <div class="empty">
           <strong>试卷还没有题目</strong>
-          <p>在题目详情点击「加入组卷」，或从套题一次加入整套。</p>
-          <a routerLink="/search">去查石</a><a routerLink="/papers">浏览套题</a>
+          <p>从题库、套题或收藏夹选题。</p>
+          <a routerLink="/search">去查石</a><a routerLink="/papers">浏览套题</a><a routerLink="/favorites">打开收藏夹</a>
         </div>
       }
       @if (draft.storageFailed()) {
-        <p class="error" role="alert">浏览器未能保存草稿或任务记录，请勿关闭页面。</p>
+        <p class="error" role="alert">浏览器未能保存草稿，请勿关闭页面。</p>
       }
       @if (submitError()) { <p class="error" role="alert">{{ submitError() }}</p> }
       <div class="form-footer">
@@ -79,33 +79,46 @@
   <section class="panel jobs" aria-labelledby="jobs-heading">
     <div class="panel-heading">
       <div><p class="eyebrow">02 / 取件</p><h2 id="jobs-heading">排版记录</h2></div>
-      @if (paper.jobs.length) { <button class="refresh" type="button" (click)="refresh()">刷新</button> }
+      <button class="refresh" type="button" [disabled]="historyLoading()" (click)="refresh()">刷新</button>
     </div>
-    <p class="hint">任务记录保存在此浏览器。登录后可在生成后的 24 小时内取件。</p>
+    <p class="hint">任务随账号保存。PDF 生成后保留 1 小时，过期后可用原试卷重新排版。</p>
+    @if (historyError()) { <p class="error" role="alert">{{ historyError() }}</p> }
     <ul class="job-list">
-      @for (job of paper.jobs; track job.id) {
-        @let state = states()[job.id];
-        @let detail = result(state);
+      @for (job of jobs(); track job.id) {
         <li>
-          <div class="job-heading"><strong>{{ job.title }}</strong><span class="pill" role="status">{{ label(state) }}</span></div>
-          @if (detail && detail.status === 'completed') {
+          <div class="job-heading"><strong>{{ job.title }}</strong><span class="pill" role="status">{{ label(job.status) }}</span></div>
+          <p class="hint">{{ job.created_at_ms | date:'yyyy-MM-dd HH:mm' }}</p>
+          @if (job.status === 'completed') {
             <div class="links">
               <a [href]="download(job.id, 'questions')" download>题目 PDF</a>
-              @if (detail.has_answers) { <a [href]="download(job.id, 'answers')" download>参考答案 PDF</a> }
+              @if (job.has_answers) { <a [href]="download(job.id, 'answers')" download>参考答案 PDF</a> }
             </div>
-          } @else if (detail && detail.status === 'failed') {
-            <p class="error">{{ errorLabel(detail.error) }}</p>
+            <p class="hint">可下载至 {{ job.download_until_ms | date:'HH:mm' }}</p>
+          }
+          @if (job.status === 'failed') {
+            <p class="error">{{ errorLabel(job.error) }}</p>
+          }
+          @if (job.status === 'expired' || job.status === 'failed') {
+            <button class="refresh" type="button" [disabled]="!!retrying()" (click)="retry(job)">
+              {{ retrying() === job.id ? '正在提交…' : '再次排版' }}
+            </button>
           }
           <details class="job-meta">
             <summary>任务 ID</summary>
             <code>{{ job.id }}</code>
-            <button class="refresh" type="button" (click)="draft.forget(job.id)">移除本地记录</button>
           </details>
         </li>
       } @empty {
-        <li class="hint">送排后可在这里查看进度并下载成品。</li>
+        <li class="hint">{{ historyLoading() ? '正在读取排版记录…' : '还没有排版记录。' }}</li>
       }
     </ul>
+    @if (page() > 1 || hasNext()) {
+      <nav aria-label="排版记录分页" class="job-pagination">
+        <button type="button" [disabled]="page() === 1 || historyLoading()" (click)="refresh(page() - 1)">上一页</button>
+        <span>第 {{ page() }} 页</span>
+        <button type="button" [disabled]="!hasNext() || historyLoading()" (click)="refresh(page() + 1)">下一页</button>
+      </nav>
+    }
   </section>
 </div>
 }

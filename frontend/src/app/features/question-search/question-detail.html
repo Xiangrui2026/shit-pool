@@ -23,6 +23,7 @@
         <button class="retry" type="button" [disabled]="addedToDraft() || draftFull()" (click)="addToPaper(item)">
           {{ addedToDraft() ? '已加入组卷' : draftFull() ? '草稿已满' : '加入组卷' }}
         </button>
+        <app-favorite-picker [questionId]="item.id" />
         @if (draft.storageFailed()) { <span role="alert">草稿未能写入浏览器存储。</span> }
         @if (solutions() !== null || solutionError()) {
           <app-question-rating [questionId]="item.id" [score]="item.score" />

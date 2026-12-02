@@ -6,10 +6,11 @@ import { Question, QuestionsApi, Solution } from '../../core/api/questions-api';
 import { LatexContent } from '../../shared/latex/latex-content';
 import { QuestionRating } from '../../shared/question-rating/question-rating';
 import { PAPER_LIMIT, PaperDraft } from '../compose/paper-draft';
+import { FavoritePicker } from '../favorites/favorite-picker';
 
 @Component({
   selector: 'app-question-detail',
-  imports: [LatexContent, QuestionRating],
+  imports: [LatexContent, QuestionRating, FavoritePicker],
   templateUrl: './question-detail.html',
   styleUrl: './question-detail.css',
 })

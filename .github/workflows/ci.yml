@@ -140,7 +140,49 @@ jobs:
               compose exec -T db psql -v ON_ERROR_STOP=1 -U shit_pool -d shit_pool
           done
           cookie="shiku-compose-session=$token"
+          other_cookie="shiku-compose-session=$other_token"
           curl --fail --silent --show-error --cookie "$cookie" "$base/api/auth/session" | jq -e '.authenticated and (.username == "owner")'
+          owner_request() { curl --fail --silent --show-error --cookie "$cookie" --header "Origin: $base" "$@"; }
+          http_code() { curl --silent --show-error --output /dev/null --write-out '%{http_code}' "$@"; }
+          phase="verify account voting and the historical score"
+          rating="$base/api/questions/$id/rating"
+          test "$(http_code --header 'Content-Type: application/json' --data '{"vote":"star"}' "$rating")" = 401
+          printf 'UPDATE questions SET score = 5 WHERE id = %s;\n' "$id" |
+            compose exec -T db psql -v ON_ERROR_STOP=1 -U shit_pool -d shit_pool
+          for attempt in 1 2; do
+            owner_request --header 'Content-Type: application/json' --data '{"vote":"star"}' "$rating" |
+              jq -e '.score == 6 and .vote == "star"'
+          done
+          owner_request "$base/api/me/votes?ids=$id" | jq -e --arg id "$id" '.[$id] == "star"'
+          curl --fail --silent --show-error --cookie "$other_cookie" "$base/api/me/votes?ids=$id" | jq -e 'length == 0'
+          owner_request --header 'Content-Type: application/json' --data '{"vote":"dislike"}' "$rating" |
+            jq -e '.score == 4 and .vote == "dislike"'
+          owner_request --header 'Content-Type: application/json' --data '{"vote":null}' "$rating" |
+            jq -e '.score == 5 and .vote == null'
+          curl --fail --silent --show-error --cookie "$other_cookie" --header "Origin: $base" \
+            --header 'Content-Type: application/json' --data '{"vote":"dislike"}' "$rating" | jq -e '.score == 4'
+          owner_request "$base/api/me/votes?ids=$id" | jq -e 'length == 0'
+
+          phase="verify personal nested favorites"
+          folders="$base/api/me/folders"
+          test "$(http_code "$folders")" = 401
+          fixed="$(owner_request "$folders" | jq -er '.[] | select(.fixed and .name == "错题集") | .id')"
+          test "$(http_code --cookie "$cookie" --header "Origin: $base" --request DELETE "$folders/$fixed")" = 409
+          child="$(jq -nc --argjson parent "$fixed" '{name:"测试子目录",parent_id:$parent}' |
+            owner_request --header 'Content-Type: application/json' --data-binary @- "$folders" | jq -er '.id')"
+          owner_request --request PUT "$folders/$fixed/questions/$id"
+          owner_request --request PUT "$folders/$child/questions/$id"
+          owner_request "$folders?question_id=$id" | jq -e 'map(select(.saved)) | length == 2'
+          owner_request "$folders/$child/questions" | jq -e --argjson id "$id" '.items | any(.id == $id)'
+          test "$(http_code --cookie "$cookie" --header "Origin: $base" --request DELETE "$folders/$child")" = 409
+          test "$(http_code --cookie "$other_cookie" "$folders/$child/questions")" = 404
+          test "$(http_code --cookie "$other_cookie" --header "Origin: $base" --request PUT "$folders/$child/questions/$id")" = 404
+          test "$(http_code --cookie "$cookie" --header 'Origin: https://elsewhere.example.test' --request DELETE "$folders/$child/questions/$id")" = 403
+          owner_request --request DELETE "$folders/$child/questions/$id"
+          owner_request --request DELETE "$folders/$child"
+          owner_request "$folders?question_id=$id" | jq -e 'length == 1 and .[0].fixed and .[0].saved'
+
+          phase="submit a personal render task"
           status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
             --cookie "$cookie" --header 'Origin: https://elsewhere.example.test' \
             --header 'Content-Type: application/json' --data "$paper" "$base/api/render-jobs")"
@@ -149,6 +191,8 @@ jobs:
             --header 'Content-Type: application/json' --data "$paper" "$base/api/render-jobs" |
             jq -er '.id | select(test("^[0-9a-f]{32}$"))')"
           url="$base/api/render-jobs/$job"
+          owner_request "$base/api/render-jobs" | jq -e --arg id "$job" '.items | any(.id == $id and .title == "CChO 排版检查")'
+          curl --fail --silent --show-error --cookie "$other_cookie" "$base/api/render-jobs" | jq -e '.items | length == 0'
           status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
             --cookie "shiku-compose-session=$other_token" "$url")"
           test "$status" = 404
@@ -175,6 +219,28 @@ jobs:
             curl --fail --silent --show-error --cookie "$cookie" "$url/files/$kind" --output "$file"
             test "$(head -c 5 "$file")" = '%PDF-'
           done
+          phase="expire PDFs and retry from the saved snapshot"
+          printf "UPDATE render_jobs SET finished_at = now() - interval '61 minutes' WHERE id = '%s';\n" "$job" |
+            compose exec -T db psql -v ON_ERROR_STOP=1 -U shit_pool -d shit_pool
+          owner_request "$url" | jq -e '.status == "expired"'
+          test "$(http_code --cookie "$cookie" "$url/files/questions")" = 410
+          test "$(http_code --cookie "$other_cookie" --header "Origin: $base" --request POST "$url/retry")" = 404
+          retry="$(owner_request --request POST "$url/retry" | jq -er '.id | select(test("^[0-9a-f]{32}$"))')"
+          test "$retry" != "$job"
+          owner_request --request POST "$url/retry" | jq -e --arg id "$retry" '.id == $id'
+          retry_url="$base/api/render-jobs/$retry"
+          for attempt in $(seq 1 100); do
+            state="$(owner_request "$retry_url")"
+            status="$(jq -er '.status' <<< "$state")"
+            case "$status" in
+              completed) break ;;
+              failed) detail="$(jq -er '.error' <<< "$state")"; exit 1 ;;
+            esac
+            sleep 2
+          done
+          test "$status" = completed
+          owner_request "$retry_url/files/questions" --output "$file"
+          test "$(head -c 5 "$file")" = '%PDF-'
           curl --fail --silent --show-error --cookie "$cookie" --header "Origin: $base" \
             --request POST "$base/api/auth/logout"
           curl --fail --silent --show-error --cookie "$cookie" "$base/api/auth/session" |

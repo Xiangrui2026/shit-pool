@@ -1,0 +1,97 @@
+<header class="intro">
+  <div>
+    <h1>我的收藏</h1>
+    <p>按目录整理题目，也可以直接把收藏的题加入试卷。</p>
+  </div>
+  @if (auth.state() === 'signed-in') { <a routerLink="/compose">打开组卷 →</a> }
+</header>
+
+@switch (auth.state()) {
+  @case ('checking') { <p role="status">正在确认登录状态…</p> }
+  @case ('unavailable') { <button type="button" (click)="auth.check()">重试登录服务</button> }
+  @case ('signed-out') {
+    <section class="panel guest">
+      <h2>登录后使用收藏夹</h2>
+      <a class="primary" [href]="auth.entry('login', '/favorites')">使用 MaggotIAM 登录</a>
+    </section>
+  }
+  @case ('signed-in') {
+    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+    <div class="workspace">
+      <aside class="panel folders" aria-label="收藏夹">
+        <div class="panel-heading"><h2>收藏夹</h2><button type="button" [disabled]="busy()" (click)="editor.set('root')">新建</button></div>
+        <ul>
+          @for (entry of tree(); track entry.folder.id) {
+            <li>
+              <button class="folder" type="button" [attr.aria-current]="folder()?.id === entry.folder.id ? 'true' : null"
+                [title]="entry.path" [style.padding-inline-start.px]="10 + (entry.depth > 6 ? 6 : entry.depth) * 12"
+                [disabled]="busy()" (click)="select(entry.folder.id)">
+                <span aria-hidden="true">{{ entry.folder.fixed ? '◆' : '▸' }}</span>{{ entry.folder.name }}
+              </button>
+            </li>
+          }
+        </ul>
+        @if (!tree().length && error()) { <button type="button" (click)="reloadFolders()">重试</button> }
+      </aside>
+
+      <section class="panel collection" aria-label="收藏的题目">
+        @if (folder(); as selected) {
+          <div class="panel-heading">
+            <h2>{{ selected.name }}</h2>
+            <div class="tools">
+              <button type="button" [disabled]="busy()" (click)="editor.set('child')">新建子目录</button>
+              @if (!selected.fixed) {
+                <button type="button" [disabled]="busy()" (click)="editor.set('rename')">重命名</button>
+                <button class="danger" type="button" [disabled]="busy() || items().length > 0" (click)="removeFolder(selected)">删除空目录</button>
+              }
+            </div>
+          </div>
+        }
+        @if (editor(); as mode) {
+          <form class="folder-form" (submit)="saveFolder($event, name.value)">
+            <label>
+              {{ mode === 'rename' ? '新名称' : mode === 'child' ? '子目录名称' : '收藏夹名称' }}
+              <input #name required maxlength="80" [value]="mode === 'rename' ? folder()?.name ?? '' : ''" />
+            </label>
+            <button type="submit" class="primary" [disabled]="busy()">保存</button>
+            <button type="button" [disabled]="busy()" (click)="editor.set(null)">取消</button>
+          </form>
+        }
+        @if (loading() && items().length === 0) {
+          <p class="empty" role="status">正在读取收藏题目…</p>
+        } @else if (folder(); as selected) {
+          <ul class="questions">
+            @for (item of items(); track item.id) {
+              <li>
+                <div class="question-meta"><strong>{{ item.source ?? '题目已下架' }}</strong><span>ID {{ item.id }}</span></div>
+                @if (item.stem !== null) {
+                  <details><summary>预览题干</summary><app-latex-content [source]="item.stem" /></details>
+                }
+                <div class="tools">
+                  @if (item.stem !== null) {
+                    <button type="button" (click)="detail.open(item.id)">查看详情</button>
+                    <button class="primary" type="button" [disabled]="draftIds().has(item.id) || draftFull()" (click)="addToPaper(item)">
+                      {{ draftIds().has(item.id) ? '已加入组卷' : draftFull() ? '草稿已满' : '加入组卷' }}
+                    </button>
+                  }
+                  <button class="danger" type="button" [disabled]="busy()" (click)="uncollect(selected.id, item.id)">移出收藏夹</button>
+                </div>
+              </li>
+            } @empty {
+              <li class="empty">此目录还没有题目。打开题目详情，点「收藏题目」即可添加。</li>
+            }
+          </ul>
+          @if (page() > 1 || hasNext()) {
+            <nav class="pagination" aria-label="收藏题目分页">
+              <button type="button" [disabled]="page() === 1 || loading()" (click)="select(selected.id, page() - 1)">上一页</button>
+              <span>第 {{ page() }} 页</span>
+              <button type="button" [disabled]="!hasNext() || loading()" (click)="select(selected.id, page() + 1)">下一页</button>
+            </nav>
+          }
+        }
+      </section>
+    </div>
+  }
+}
+
+<app-question-detail #detail />

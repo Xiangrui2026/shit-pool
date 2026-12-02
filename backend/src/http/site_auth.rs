@@ -29,18 +29,38 @@ pub(super) fn routes() -> Router<AppState> {
 
 pub(super) async fn require_account(
     State(state): State<AppState>,
+    request: Request,
+    next: Next,
+) -> Result<Response, ApiError> {
+    authenticated(state, request, next, "compose_login_required").await
+}
+
+pub(super) async fn require_user(
+    State(state): State<AppState>,
+    request: Request,
+    next: Next,
+) -> Result<Response, ApiError> {
+    authenticated(state, request, next, "login_required").await
+}
+
+async fn authenticated(
+    state: AppState,
     mut request: Request,
     next: Next,
+    missing: &'static str,
 ) -> Result<Response, ApiError> {
     let provider = provider(&state)?;
     let account = account(&state, provider, request.headers())
         .await?
-        .ok_or_else(|| ApiError::new(StatusCode::UNAUTHORIZED, "compose_login_required"))?;
-    if request.method() == Method::POST {
+        .ok_or_else(|| ApiError::new(StatusCode::UNAUTHORIZED, missing))?;
+    if !matches!(
+        *request.method(),
+        Method::GET | Method::HEAD | Method::OPTIONS
+    ) {
         require_origin(provider, request.headers())?;
     }
     request.extensions_mut().insert(account);
-    Ok(next.run(request).await)
+    Ok(uncached(next.run(request).await))
 }
 
 async fn session(State(state): State<AppState>, headers: HeaderMap) -> Result<Response, ApiError> {

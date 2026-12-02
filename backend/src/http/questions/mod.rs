@@ -26,10 +26,6 @@ pub(super) fn public_routes() -> Router<AppState> {
         .route("/api/questions", route_get(search))
         .route("/api/questions/{id}", route_get(get))
         .route("/api/rankings", route_get(rating::ranking))
-        .route(
-            "/api/questions/{id}/rating",
-            route_post(rating::rate).layer(DefaultBodyLimit::max(1024)),
-        )
 }
 
 pub(super) fn admin_routes() -> [AdminRoute; 4] {
@@ -51,6 +47,15 @@ pub(super) fn admin_routes() -> [AdminRoute; 4] {
             methods.layer(DefaultBodyLimit::max(MAX_JSON_BODY_BYTES)),
         )
     })
+}
+
+pub(super) fn personal_routes() -> Router<AppState> {
+    Router::new()
+        .route("/api/me/votes", route_get(rating::votes))
+        .route(
+            "/api/questions/{id}/rating",
+            route_post(rating::rate).layer(DefaultBodyLimit::max(1024)),
+        )
 }
 
 #[derive(Default, Deserialize)]

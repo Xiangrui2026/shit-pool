@@ -35,6 +35,7 @@ export type Vote = 'star' | 'dislike';
 export interface QuestionScore {
   id: number;
   score: number;
+  vote: Vote | null;
 }
 
 export interface Solution {
@@ -95,8 +96,14 @@ export class QuestionsApi {
     return firstValueFrom(this.http.get('/api/questions/' + id + '/export', { responseType: 'blob' }).pipe(timeout(20000)));
   }
 
-  rate(id: number, vote: Vote): Promise<QuestionScore> {
+  rate(id: number, vote: Vote | null): Promise<QuestionScore> {
     return firstValueFrom(this.http.post<QuestionScore>('/api/questions/' + id + '/rating', { vote }).pipe(timeout(6000)));
+  }
+
+  votes(ids: readonly number[]): Promise<Record<number, Vote>> {
+    return firstValueFrom(this.http.get<Record<number, Vote>>('/api/me/votes', {
+      params: { ids: ids.join(',') },
+    }).pipe(timeout(6000)));
   }
 
   ranking(order: RankOrder, tags: string[], tagMatch: TagMatch) {

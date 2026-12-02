@@ -4,27 +4,15 @@ import { Question } from '../../core/api/questions-api';
 
 export const PAPER_LIMIT = 40;
 
-interface DraftItem {
-  id: number;
-  source: string;
-  stem: string;
-}
-
-interface SavedJob {
-  id: string;
-  title: string;
-}
+export type DraftItem = Pick<Question, 'id' | 'source' | 'stem'>;
 
 interface Draft {
   title: string;
   items: DraftItem[];
-  jobs: SavedJob[];
 }
 
 const STORAGE_KEY = 'shit-pool.paper-draft.v1';
-const JOB_LIMIT = 10;
-
-function draftItem({ id, source, stem }: Question): DraftItem {
+function draftItem({ id, source, stem }: DraftItem): DraftItem {
   return { id, source, stem };
 }
 
@@ -35,7 +23,7 @@ export class PaperDraft {
   readonly value = this.draft.asReadonly();
   readonly storageFailed = this.failed.asReadonly();
 
-  add(question: Question): void {
+  add(question: DraftItem): void {
     const current = this.draft();
     if (current.items.length >= PAPER_LIMIT || current.items.some((item) => item.id === question.id)) return;
     this.save({ ...current, items: [...current.items, draftItem(question)] });
@@ -72,19 +60,10 @@ export class PaperDraft {
     this.save({ ...current, items });
   }
 
-  recordSubmission(job: SavedJob, submitted: Pick<Draft, 'title' | 'items'>): void {
+  clearSubmitted(submitted: Draft): void {
     const current = this.draft();
     const unchanged = current.title === submitted.title && current.items === submitted.items;
-    this.save({
-      title: unchanged ? '' : current.title,
-      items: unchanged ? [] : current.items,
-      jobs: [job, ...current.jobs.filter((item) => item.id !== job.id)].slice(0, JOB_LIMIT),
-    });
-  }
-
-  forget(id: string): void {
-    const current = this.draft();
-    this.save({ ...current, jobs: current.jobs.filter((item) => item.id !== id) });
+    if (unchanged) this.save({ title: '', items: [] });
   }
 
   private save(draft: Draft): void {
@@ -100,13 +79,12 @@ export class PaperDraft {
   private restore(): Draft {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as Partial<Draft> | null;
-      if (saved && typeof saved.title === 'string' && Array.isArray(saved.items) && Array.isArray(saved.jobs)) {
+      if (saved && typeof saved.title === 'string' && Array.isArray(saved.items)) {
         const items = saved.items.filter((item) => item && Number.isSafeInteger(item.id) && item.id > 0
           && typeof item.stem === 'string' && typeof item.source === 'string');
-        const jobs = saved.jobs.filter((job) => job && /^[0-9a-f]{32}$/.test(job.id) && typeof job.title === 'string');
-        return { title: saved.title, items: items.slice(0, PAPER_LIMIT), jobs: jobs.slice(0, JOB_LIMIT) };
+        return { title: saved.title, items: items.slice(0, PAPER_LIMIT) };
       }
     } catch {}
-    return { title: '', items: [], jobs: [] };
+    return { title: '', items: [] };
   }
 }

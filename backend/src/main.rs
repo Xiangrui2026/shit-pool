@@ -1,5 +1,6 @@
 mod config;
 mod db;
+mod favorites;
 mod http;
 mod identity;
 mod images;

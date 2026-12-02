@@ -2,26 +2,27 @@ use std::io;
 
 use axum::{
     Extension, Json, Router,
-    extract::{DefaultBodyLimit, Path, State},
+    extract::{DefaultBodyLimit, Path, Query, State},
     http::{StatusCode, header},
     response::{IntoResponse, Response},
     routing::{get, post},
 };
 
-use super::{AppState, error::ApiError};
+use super::{AppState, Page, PageQuery, error::ApiError};
 use crate::{
     identity::Account,
     questions,
-    render_jobs::{self, Artifact, JobStatus, Snapshot, Submission},
+    render_jobs::{self, Artifact, JobStatus, RetryResult, Snapshot, Submission},
 };
 
 pub(super) fn routes() -> Router<AppState> {
     Router::new()
         .route(
             "/api/render-jobs",
-            post(submit).layer(DefaultBodyLimit::max(4096)),
+            get(history).post(submit).layer(DefaultBodyLimit::max(4096)),
         )
         .route("/api/render-jobs/{id}", get(status))
+        .route("/api/render-jobs/{id}/retry", post(retry))
         .route("/api/render-jobs/{id}/files/{kind}", get(download))
 }
 
@@ -53,11 +54,48 @@ async fn submit(
     let job = render_jobs::enqueue(pool, &id, snapshot, &account)
         .await?
         .ok_or_else(|| ApiError::new(StatusCode::TOO_MANY_REQUESTS, "render_queue_full"))?;
-    Ok((
-        StatusCode::ACCEPTED,
-        [(header::CACHE_CONTROL, "no-store")],
-        Json(job),
-    ))
+    Ok((StatusCode::ACCEPTED, Json(job)))
+}
+
+async fn history(
+    State(state): State<AppState>,
+    Extension(account): Extension<Account>,
+    Query(page): Query<PageQuery>,
+) -> Result<Json<Page<JobStatus>>, ApiError> {
+    let rows = render_jobs::history(
+        state.pool()?,
+        &account,
+        Page::<JobStatus>::offset(page),
+        Page::<JobStatus>::SIZE + 1,
+    )
+    .await?;
+    Ok(Json(Page::from_rows(rows)))
+}
+
+async fn retry(
+    State(state): State<AppState>,
+    Extension(account): Extension<Account>,
+    Path(original): Path<String>,
+) -> Result<impl IntoResponse, ApiError> {
+    if !render_jobs::valid_id(&original) {
+        return Err(not_found());
+    }
+    if state.render.is_none() {
+        return Err(disabled());
+    }
+    let id = render_jobs::new_id().map_err(|_| storage_error())?;
+    match render_jobs::retry(state.pool()?, &original, &id, &account).await? {
+        RetryResult::Ready(job) => Ok((StatusCode::ACCEPTED, Json(job))),
+        RetryResult::NotFound => Err(not_found()),
+        RetryResult::NotReady => Err(ApiError::new(
+            StatusCode::CONFLICT,
+            "render_retry_not_ready",
+        )),
+        RetryResult::QueueFull => Err(ApiError::new(
+            StatusCode::TOO_MANY_REQUESTS,
+            "render_queue_full",
+        )),
+    }
 }
 
 async fn status(
@@ -65,10 +103,7 @@ async fn status(
     Extension(account): Extension<Account>,
     Path(id): Path<String>,
 ) -> Result<impl IntoResponse, ApiError> {
-    Ok((
-        [(header::CACHE_CONTROL, "no-store")],
-        Json(find(&state, &id, &account).await?),
-    ))
+    Ok(Json(find(&state, &id, &account).await?))
 }
 
 async fn download(
@@ -77,6 +112,9 @@ async fn download(
     Path((id, kind)): Path<(String, Artifact)>,
 ) -> Result<Response, ApiError> {
     let job = find(&state, &id, &account).await?;
+    if job.status == "expired" {
+        return Err(ApiError::new(StatusCode::GONE, "render_file_expired"));
+    }
     if job.status != "completed" || matches!(kind, Artifact::Answers) && !job.has_answers {
         return Err(not_found());
     }

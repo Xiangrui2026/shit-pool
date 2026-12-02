@@ -34,3 +34,4 @@ app-latex-content { display: block; margin-top: 9px; }
 .error { color: #933444; font-size: .85rem; line-height: 1.6; }
 @media (max-width: 760px) { .workspace { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 420px) { .question-heading, .form-footer { align-items: flex-start; flex-direction: column; } }
+.job-pagination { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; font-size: 13px; }
