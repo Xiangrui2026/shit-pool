@@ -4,6 +4,32 @@
   <p>从题库或套题选题，排好顺序后，一键生成 CChO 风格试卷。</p>
 </header>
 
+@switch (auth.state()) {
+  @case ('checking') {
+    <section class="panel access-panel"><p role="status">正在确认登录状态…</p></section>
+  }
+  @case ('unavailable') {
+    <section class="panel access-panel" aria-labelledby="access-heading">
+      <h2 id="access-heading">暂时无法登录组卷</h2>
+      <button type="button" (click)="checkSession()">重试</button>
+    </section>
+  }
+  @case ('signed-out') {
+    <section class="panel access-panel" aria-labelledby="access-heading">
+      <h2 id="access-heading">登录后组卷</h2>
+      <p>使用 MaggotIAM 账号选题、生成试卷及下载 PDF。</p>
+      @if (loginError()) {
+        <p class="error" role="alert">{{ loginError() === 'unavailable' ? '暂时无法连接 MaggotIAM，请稍后重试。' : '登录未完成，请重新登录。' }}</p>
+      }
+      <a class="primary login-link" [href]="auth.loginUrl">使用 MaggotIAM 登录</a>
+    </section>
+  }
+}
+@if (auth.state() === 'signed-in') {
+<div class="account-controls">
+  @if (logoutError()) { <span class="error" role="alert">未能退出，请重试。</span> }
+  <button type="button" (click)="logout()">退出石库</button>
+</div>
 @let paper = draft.value();
 <div class="workspace">
   <section class="panel" aria-labelledby="draft-heading">
@@ -62,7 +88,7 @@
       <div><p class="eyebrow">02 / 取件</p><h2 id="jobs-heading">排版记录</h2></div>
       @if (paper.jobs.length) { <button class="refresh" type="button" (click)="refresh()">刷新</button> }
     </div>
-    <p class="hint">仅在本机记录，PDF 可取件 24 小时。知道任务 ID 的人可以下载。</p>
+    <p class="hint">任务记录保存在此浏览器。登录后可在生成后的 24 小时内取件。</p>
     <ul class="job-list">
       @for (job of paper.jobs; track job.id) {
         @let state = states()[job.id];
@@ -89,3 +115,4 @@
     </ul>
   </section>
 </div>
+}

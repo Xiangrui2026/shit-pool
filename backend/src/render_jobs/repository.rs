@@ -2,6 +2,7 @@ use serde::Serialize;
 use sqlx::{PgPool, types::Json};
 
 use super::Snapshot;
+use crate::identity::Account;
 
 #[derive(Serialize, sqlx::FromRow)]
 pub(crate) struct JobStatus {
@@ -21,6 +22,7 @@ pub(crate) async fn enqueue(
     pool: &PgPool,
     id: &str,
     snapshot: Snapshot,
+    account: &Account,
 ) -> Result<Option<JobStatus>, sqlx::Error> {
     let mut transaction = pool.begin().await?;
     sqlx::query("SELECT pg_advisory_xact_lock(102938471, 1)")
@@ -28,8 +30,8 @@ pub(crate) async fn enqueue(
         .await?;
     let has_answers = snapshot.has_answers();
     let job = sqlx::query_as(
-        "INSERT INTO render_jobs (id, snapshot, has_answers)
-         SELECT $1, $2, $3
+        "INSERT INTO render_jobs (id, snapshot, has_answers, owner_issuer, owner_subject)
+         SELECT $1, $2, $3, $4, $5
          WHERE (SELECT count(*) FROM render_jobs WHERE status IN ('queued', 'running')) < 12
            AND (SELECT count(*) FROM render_jobs WHERE created_at > now() - interval '24 hours') < 60
          RETURNING id, status, has_answers, error",
@@ -37,18 +39,27 @@ pub(crate) async fn enqueue(
     .bind(id)
     .bind(Json(snapshot))
     .bind(has_answers)
+    .bind(&account.issuer)
+    .bind(&account.subject)
     .fetch_optional(&mut *transaction)
     .await?;
     transaction.commit().await?;
     Ok(job)
 }
 
-pub(crate) async fn status(pool: &PgPool, id: &str) -> Result<Option<JobStatus>, sqlx::Error> {
+pub(crate) async fn status(
+    pool: &PgPool,
+    id: &str,
+    account: &Account,
+) -> Result<Option<JobStatus>, sqlx::Error> {
     sqlx::query_as(
         "SELECT id, status, has_answers, error FROM render_jobs
-         WHERE id = $1 AND (finished_at IS NULL OR finished_at > now() - interval '24 hours')",
+         WHERE id = $1 AND (finished_at IS NULL OR finished_at > now() - interval '24 hours')
+           AND (owner_issuer IS NULL OR (owner_issuer = $2 AND owner_subject = $3))",
     )
     .bind(id)
+    .bind(&account.issuer)
+    .bind(&account.subject)
     .fetch_optional(pool)
     .await
 }

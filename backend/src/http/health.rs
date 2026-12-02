@@ -61,6 +61,7 @@ mod tests {
             ImageStore::new(LocalFileStore::new(directory.path().into())),
             None,
             None,
+            None,
         )
         .oneshot(Request::get("/api/health").body(Body::empty()).unwrap())
         .await

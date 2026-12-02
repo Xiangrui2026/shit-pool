@@ -1,5 +1,7 @@
 import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Router } from '@angular/router';
 
+import { ComposeAuth } from '../../core/api/compose-auth';
 import { Question, QuestionsApi, Solution } from '../../core/api/questions-api';
 import { LatexContent } from '../../shared/latex/latex-content';
 import { QuestionRating } from '../../shared/question-rating/question-rating';
@@ -14,6 +16,8 @@ import { PAPER_LIMIT, PaperDraft } from '../compose/paper-draft';
 export class QuestionDetail {
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('detail');
   private readonly api = inject(QuestionsApi);
+  private readonly auth = inject(ComposeAuth);
+  private readonly router = inject(Router);
   protected readonly draft = inject(PaperDraft);
   protected readonly question = signal<Question | null>(null);
   protected readonly questionId = signal<number | null>(null);
@@ -52,6 +56,17 @@ export class QuestionDetail {
 
   protected close(): void {
     this.dialog().nativeElement.close();
+  }
+
+  protected async addToPaper(item: Question): Promise<void> {
+    const authenticated = await this.auth.check();
+    if (this.question()?.id !== item.id) return;
+    if (!authenticated) {
+      this.close();
+      await this.router.navigate(['/compose']);
+      return;
+    }
+    this.draft.add(item);
   }
 
   protected closed(): void {

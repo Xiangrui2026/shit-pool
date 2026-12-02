@@ -228,6 +228,7 @@ mod tests {
             ImageStore::new(LocalFileStore::new(directory.path().into())),
             None,
             Some(auth::TEST_KEY.into()),
+            None,
         );
         for path in [
             "/api/questions?q=test",
@@ -275,6 +276,7 @@ mod tests {
             ImageStore::new(LocalFileStore::new(directory.path().into())),
             None,
             None,
+            None,
         );
         let response = write_question(app.clone(), "PUT", "/api/questions/1", None, "").await;
         assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
@@ -290,6 +292,7 @@ mod tests {
             ImageStore::new(LocalFileStore::new(directory.path().into())),
             None,
             None,
+            None,
         );
         let response = create_question(app, Some(&auth::test_authorization()), NEW_QUESTION).await;
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
@@ -303,6 +306,7 @@ mod tests {
             ImageStore::new(LocalFileStore::new(directory.path().into())),
             None,
             Some(auth::TEST_KEY.into()),
+            None,
         );
         let authorization = auth::test_authorization();
         let large_json = " ".repeat(super::MAX_JSON_BODY_BYTES + 1);
@@ -326,6 +330,7 @@ mod tests {
             ImageStore::new(LocalFileStore::new(directory.path().into())),
             None,
             Some(auth::TEST_KEY.into()),
+            None,
         );
         let authorization = auth::test_authorization();
         for (method, path, body, expected, code) in [
@@ -380,6 +385,7 @@ mod tests {
             ImageStore::new(LocalFileStore::new(directory.path().into())),
             None,
             Some(auth::TEST_KEY.into()),
+            None,
         );
         let authorization = auth::test_authorization();
         for (body, expected) in [
@@ -407,6 +413,7 @@ mod tests {
             ImageStore::new(LocalFileStore::new(directory.path().into())),
             None,
             Some(auth::TEST_KEY.into()),
+            None,
         );
         let authorization = auth::test_authorization();
         let response = create_question(

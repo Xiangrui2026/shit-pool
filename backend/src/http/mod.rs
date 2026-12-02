@@ -1,4 +1,5 @@
 mod auth;
+mod compose_auth;
 mod error;
 mod export;
 pub(crate) mod feedback;
@@ -17,7 +18,7 @@ use axum::{
 };
 use sqlx::PgPool;
 
-use crate::{images::ImageStore, render_jobs::Artifacts};
+use crate::{identity::Provider, images::ImageStore, render_jobs::Artifacts};
 
 use self::error::ApiError;
 
@@ -28,6 +29,7 @@ struct AppState {
     database: Option<PgPool>,
     images: ImageStore,
     render: Option<Artifacts>,
+    identity: Option<Arc<Provider>>,
 }
 
 impl AppState {
@@ -43,6 +45,7 @@ pub(crate) fn router(
     images: ImageStore,
     render: Option<Artifacts>,
     admin_key: Option<String>,
+    identity: Option<Provider>,
 ) -> Router {
     let admin_key = admin_key.map(Arc::<str>::from);
     let admin = questions::admin_routes()
@@ -58,16 +61,24 @@ pub(crate) fn router(
             )
         });
 
+    let state = AppState {
+        database,
+        images,
+        render,
+        identity: identity.map(Arc::new),
+    };
     Router::new()
         .route("/api/health", get(health::check))
         .merge(questions::public_routes())
         .merge(images::public_routes())
         .route("/api/questions/{id}/export", get(export::download))
-        .merge(render_jobs::routes())
+        .merge(compose_auth::routes())
+        .merge(
+            render_jobs::routes().route_layer(middleware::from_fn_with_state(
+                state.clone(),
+                compose_auth::require_account,
+            )),
+        )
         .merge(admin)
-        .with_state(AppState {
-            database,
-            images,
-            render,
-        })
+        .with_state(state)
 }

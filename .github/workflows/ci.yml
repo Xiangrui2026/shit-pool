@@ -73,10 +73,14 @@ jobs:
           IMAGE_TAG: ${{ github.sha }}
         run: |
           export SHIT_POOL_SITE=:80 SHIT_POOL_BIND_IP=127.0.0.1 SHIT_POOL_HTTP_PORT=18080 SHIT_POOL_HTTPS_PORT=18443
+          export SHIT_POOL_WEB_ORIGIN=http://127.0.0.1:18080
+          export SHIT_POOL_OIDC_ISSUER=https://iam.example.test/realms/smoke
+          export SHIT_POOL_OIDC_CLIENT_ID=shiku-smoke
+          SHIT_POOL_OIDC_CLIENT_SECRET="$(openssl rand -hex 32)"
           POSTGRES_PASSWORD="$(openssl rand -hex 32)"
           SHIT_POOL_ADMIN_KEY="$(openssl rand -hex 32)"
           SHIT_POOL_DOCKER_GID="$(stat -c '%g' /var/run/docker.sock)"
-          export POSTGRES_PASSWORD SHIT_POOL_ADMIN_KEY SHIT_POOL_DOCKER_GID
+          export POSTGRES_PASSWORD SHIT_POOL_ADMIN_KEY SHIT_POOL_DOCKER_GID SHIT_POOL_OIDC_CLIENT_SECRET
           compose() { docker compose -p shit-pool-ci -f compose.prod.yaml "$@"; }
           phase="validate Compose"
           detail=""
@@ -115,15 +119,41 @@ jobs:
           test "$status" = 401
           id="$(curl --fail --silent --show-error --header 'Content-Type: application/json' \
             --header "$auth" --data "$question" "$base/api/questions" | jq -er '.id | select(. > 0)')"
-          phase="submit a public render job"
-          job="$(jq -nc --argjson id "$id" '{title:"CChO 排版检查",question_ids:[$id]}' |
-            curl --fail --silent --show-error --header 'Content-Type: application/json' \
-              --data-binary @- "$base/api/render-jobs" | jq -er '.id | select(test("^[0-9a-f]{32}$"))')"
+          phase="verify compose authentication"
+          curl --fail --silent --show-error "$base/api/compose-auth/session" | jq -e '.enabled and (.authenticated | not)'
+          paper="$(jq -nc --argjson id "$id" '{title:"CChO 排版检查",question_ids:[$id]}')"
+          status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --header "$auth" --header 'Content-Type: application/json' --data "$paper" "$base/api/render-jobs")"
+          test "$status" = 401
+
+          phase="submit with a test session"
+          token="$(openssl rand -hex 32)"
+          other_token="$(openssl rand -hex 32)"
+          for account in owner other; do
+            session_token="$token"
+            if [ "$account" = other ]; then session_token="$other_token"; fi
+            token_hash="$(printf '%s' "$session_token" | sha256sum | cut -d ' ' -f 1)"
+            printf "INSERT INTO compose_sessions VALUES (decode('%s', 'hex'), '%s', '%s', now() + interval '10 minutes');\n" \
+              "$token_hash" "$SHIT_POOL_OIDC_ISSUER" "$account" |
+              compose exec -T db psql -v ON_ERROR_STOP=1 -U shit_pool -d shit_pool
+          done
+          cookie="shiku-compose-session=$token"
+          curl --fail --silent --show-error --cookie "$cookie" "$base/api/compose-auth/session" | jq -e '.authenticated'
+          status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --cookie "$cookie" --header 'Origin: https://elsewhere.example.test' \
+            --header 'Content-Type: application/json' --data "$paper" "$base/api/render-jobs")"
+          test "$status" = 403
+          job="$(curl --fail --silent --show-error --cookie "$cookie" --header "Origin: $base" \
+            --header 'Content-Type: application/json' --data "$paper" "$base/api/render-jobs" |
+            jq -er '.id | select(test("^[0-9a-f]{32}$"))')"
           url="$base/api/render-jobs/$job"
+          status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --cookie "shiku-compose-session=$other_token" "$url")"
+          test "$status" = 404
           status=queued
           phase="wait for XeLaTeX to render the paper"
           for attempt in $(seq 1 100); do
-            state="$(curl --fail --silent --show-error "$url")"
+            state="$(curl --fail --silent --show-error --cookie "$cookie" "$url")"
             status="$(jq -er '.status' <<< "$state")"
             case "$status" in
               completed) break ;;
@@ -135,9 +165,18 @@ jobs:
           for kind in questions answers; do
             phase="download the $kind PDF"
             file="$RUNNER_TEMP/shit-pool-$kind.pdf"
-            curl --fail --silent --show-error "$url/files/$kind" --output "$file"
+            status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' "$url/files/$kind")"
+            test "$status" = 401
+            status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+              --cookie "shiku-compose-session=$other_token" "$url/files/$kind")"
+            test "$status" = 404
+            curl --fail --silent --show-error --cookie "$cookie" "$url/files/$kind" --output "$file"
             test "$(head -c 5 "$file")" = '%PDF-'
           done
+          curl --fail --silent --show-error --cookie "$cookie" --header "Origin: $base" \
+            --request POST "$base/api/compose-auth/logout"
+          curl --fail --silent --show-error --cookie "$cookie" "$base/api/compose-auth/session" |
+            jq -e '.authenticated | not'
       - name: Publish tested images and promote production
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}

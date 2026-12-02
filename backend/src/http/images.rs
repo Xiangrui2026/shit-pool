@@ -101,6 +101,7 @@ mod tests {
             ImageStore::new(LocalFileStore::new(directory.path().into())),
             None,
             Some(auth::TEST_KEY.into()),
+            None,
         );
         let image = test_png();
         let unknown = app

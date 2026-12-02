@@ -4,7 +4,7 @@
 
 顶部「套题」按来源列出试卷。选择来源后展示该试卷已录入的全部题目，不分页。
 
-顶部「组卷」可从题目详情选题、排序和送排。草稿仅保存在浏览器，提交排版不会新增或修改题库内容。
+顶部「组卷」使用 MaggotIAM 登录，可从题目详情选题、排序和送排。草稿保存在浏览器。
 
 ## 目录结构
 
@@ -109,9 +109,11 @@ sudo systemctl start shit-pool-deploy.service
 
 1. 在题目详情选择「加入组卷」，或在套题页点击「整套加入组卷」。整套按原题顺序加入，已有同题合并到原卷顺序，不覆盖其他题或已有卷名；空白卷名自动使用来源名。进入「组卷」可继续调整，每卷最多 40 道。整套超限时不会部分加入。草稿和最近 10 个任务 ID 保存在同一浏览器。
 2. 点「送排」后服务器一次读取题目、默认解答及题图引用，固定该次快照。参考答案沿用当前默认解答；缺个别答案时显示「未录入答案」，整卷无解答时只生成题目版。
-3. 不需要登录或管理 Key。任务 ID 即取件凭证；不要公开分享。没有服务器端任务列表，结果在完成后可下载 24 小时。
+3. 组卷和取件需要 MaggotIAM 登录。新任务归属于创建账号，结果在完成后可下载 24 小时。接入登录前创建的旧任务，可在登录后用原任务 ID 取件，直至过期。
 
-直接运行开发后端时排版默认关闭，不影响查询和本地草稿；生产 Compose 已启用排版。若要手动启动开发排版，使用支持 Linux 容器的 Docker 构建本地镜像：
+在生产 VPS 上以 root 运行 `bash deploy/configure-maggot-iam.sh`，可为现有 Keycloak realm 登记保密客户端 `shiku-web`，并将其配置写入 `/opt/shit-pool/.env.production`。客户端使用授权码及 PKCE S256，精确回调为 `https://www.shitpool.click/api/compose-auth/callback`。服务端配置包含 `SHIT_POOL_OIDC_ISSUER`、`SHIT_POOL_OIDC_CLIENT_ID`、`SHIT_POOL_OIDC_CLIENT_SECRET` 和 `SHIT_POOL_WEB_ORIGIN`。会话有效期为两小时，退出石库会注销本应用会话。
+
+直接运行开发后端时排版默认关闭。若要测试组卷，请配置上述 OIDC 参数，登记开发环境的精确回调，再使用支持 Linux 容器的 Docker 构建本地镜像：
 
 ```powershell
 docker build -t shit-pool-ccho:1 backend/render/ccho

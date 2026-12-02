@@ -1,7 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
+import { ComposeAuth } from '../../core/api/compose-auth';
 import { PaperFile, RenderJob, RenderJobsApi } from '../../core/api/render-jobs-api';
 import { LatexContent } from '../../shared/latex/latex-content';
 import { PAPER_LIMIT, PaperDraft } from './paper-draft';
@@ -33,6 +34,9 @@ const ERROR_LABELS: Record<string, string> = {
   styleUrl: './paper-composer.css',
 })
 export class PaperComposer {
+  protected readonly auth = inject(ComposeAuth);
+  protected readonly loginError = signal(inject(ActivatedRoute).snapshot.queryParamMap.get('login'));
+  protected readonly logoutError = signal(false);
   protected readonly draft = inject(PaperDraft);
   protected readonly limit = PAPER_LIMIT;
   protected readonly sending = signal(false);
@@ -40,7 +44,7 @@ export class PaperComposer {
   protected readonly states = signal<Record<string, JobView>>({});
   protected readonly canSubmit = computed(() => {
     const { title, items } = this.draft.value();
-    return title.trim().length > 0 && items.length > 0 && !this.sending();
+    return this.auth.state() === 'signed-in' && title.trim().length > 0 && items.length > 0 && !this.sending();
   });
   private readonly api = inject(RenderJobsApi);
   private readonly lifecycle = inject(DestroyRef);
@@ -49,7 +53,22 @@ export class PaperComposer {
 
   constructor() {
     this.lifecycle.onDestroy(() => clearTimeout(this.timer));
-    void this.refresh();
+    void this.checkSession();
+  }
+
+  protected async checkSession(): Promise<void> {
+    if (await this.auth.check()) await this.refresh();
+  }
+
+  protected async logout(): Promise<void> {
+    this.logoutError.set(false);
+    try {
+      await this.auth.logout();
+      clearTimeout(this.timer);
+      this.states.set({});
+    } catch {
+      this.logoutError.set(true);
+    }
   }
 
   protected async submit(event: Event): Promise<void> {
@@ -66,6 +85,7 @@ export class PaperComposer {
       this.states.update((states) => ({ ...states, [job.id]: job }));
       this.schedule();
     } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 401) this.auth.expire();
       if (!this.lifecycle.destroyed) this.submitError.set(this.errorLabel(
         error instanceof HttpErrorResponse ? error.error?.error : null,
         '未能确认送排结果，请稍后检查或重试。',
@@ -76,7 +96,7 @@ export class PaperComposer {
   }
 
   protected async refresh(): Promise<void> {
-    if (this.checking || this.lifecycle.destroyed) return;
+    if (this.checking || this.lifecycle.destroyed || this.auth.state() !== 'signed-in') return;
     this.checking = true;
     clearTimeout(this.timer);
     try {
@@ -89,6 +109,7 @@ export class PaperComposer {
         try {
           result = await this.api.status(id);
         } catch (error) {
+          if (error instanceof HttpErrorResponse && error.status === 401) this.auth.expire();
           result = error instanceof HttpErrorResponse && error.status === 404 ? 'missing' : 'unavailable';
         }
         if (!this.lifecycle.destroyed && this.draft.value().jobs.some((job) => job.id === id)) {
@@ -122,7 +143,7 @@ export class PaperComposer {
 
   private schedule(): void {
     clearTimeout(this.timer);
-    if (this.lifecycle.destroyed) return;
+    if (this.lifecycle.destroyed || this.auth.state() !== 'signed-in') return;
     const pending = this.draft.value().jobs.some(({ id }) => {
       const state = this.states()[id];
       return !state || state === 'unavailable' || typeof state === 'object' && ['queued', 'running'].includes(state.status);

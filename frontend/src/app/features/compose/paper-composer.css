@@ -6,6 +6,13 @@ h1 { margin: 7px 0 0; font-size: clamp(1.9rem, 4vw, 2.8rem); }
 h2 { margin: 4px 0 0; font-size: 1.25rem; }
 .workspace { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 18px; margin-top: 22px; align-items: start; }
 .panel { padding: clamp(15px, 3vw, 25px); border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.access-panel { max-width: 620px; margin-top: 22px; }
+.access-panel p { color: var(--muted); line-height: 1.6; }
+.access-panel p.error { color: #933444; }
+.access-panel button { margin-top: 12px; }
+.login-link { display: inline-flex; align-items: center; padding: 8px 14px; border-radius: 7px; text-decoration: none; }
+.account-controls { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 14px; }
+.account-controls + .workspace { margin-top: 10px; }
 .panel-heading, .question-heading, .job-heading, .form-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .pill { color: #4f3489; background: #f2ebff; padding: 5px 9px; border-radius: 20px; white-space: nowrap; font-size: .75rem; }
 .field { display: grid; gap: 7px; margin-top: 20px; font-size: .88rem; font-weight: 650; }

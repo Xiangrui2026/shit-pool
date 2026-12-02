@@ -1,6 +1,7 @@
 mod config;
 mod db;
 mod http;
+mod identity;
 mod images;
 mod questions;
 mod render_jobs;
@@ -42,8 +43,14 @@ async fn main() -> Result<(), Box<dyn Error>> {
     if let Some(pool) = &database {
         db::migrate(pool).await?;
     }
-    let app =
-        http::router(database, images, render, config.admin_key).merge(http::feedback::routes()?);
+    let app = http::router(
+        database,
+        images,
+        render,
+        config.admin_key,
+        identity::Provider::from_env()?,
+    )
+    .merge(http::feedback::routes()?);
 
     let listener = tokio::net::TcpListener::bind(config.api_address).await?;
     println!(

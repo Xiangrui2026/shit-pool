@@ -1,7 +1,7 @@
 use std::io;
 
 use axum::{
-    Json, Router,
+    Extension, Json, Router,
     extract::{DefaultBodyLimit, Path, State},
     http::{StatusCode, header},
     response::{IntoResponse, Response},
@@ -10,6 +10,7 @@ use axum::{
 
 use super::{AppState, error::ApiError};
 use crate::{
+    identity::Account,
     questions,
     render_jobs::{self, Artifact, JobStatus, Snapshot, Submission},
 };
@@ -26,6 +27,7 @@ pub(super) fn routes() -> Router<AppState> {
 
 async fn submit(
     State(state): State<AppState>,
+    Extension(account): Extension<Account>,
     Json(submission): Json<Submission>,
 ) -> Result<impl IntoResponse, ApiError> {
     let submission = submission
@@ -48,7 +50,7 @@ async fn submit(
         questions,
     };
     let id = render_jobs::new_id().map_err(|_| storage_error())?;
-    let job = render_jobs::enqueue(pool, &id, snapshot)
+    let job = render_jobs::enqueue(pool, &id, snapshot, &account)
         .await?
         .ok_or_else(|| ApiError::new(StatusCode::TOO_MANY_REQUESTS, "render_queue_full"))?;
     Ok((
@@ -60,19 +62,21 @@ async fn submit(
 
 async fn status(
     State(state): State<AppState>,
+    Extension(account): Extension<Account>,
     Path(id): Path<String>,
 ) -> Result<impl IntoResponse, ApiError> {
     Ok((
         [(header::CACHE_CONTROL, "no-store")],
-        Json(find(&state, &id).await?),
+        Json(find(&state, &id, &account).await?),
     ))
 }
 
 async fn download(
     State(state): State<AppState>,
+    Extension(account): Extension<Account>,
     Path((id, kind)): Path<(String, Artifact)>,
 ) -> Result<Response, ApiError> {
-    let job = find(&state, &id).await?;
+    let job = find(&state, &id, &account).await?;
     if job.status != "completed" || matches!(kind, Artifact::Answers) && !job.has_answers {
         return Err(not_found());
     }
@@ -97,14 +101,14 @@ async fn download(
         .into_response())
 }
 
-async fn find(state: &AppState, id: &str) -> Result<JobStatus, ApiError> {
+async fn find(state: &AppState, id: &str, account: &Account) -> Result<JobStatus, ApiError> {
     if !render_jobs::valid_id(id) {
         return Err(not_found());
     }
     if state.render.is_none() {
         return Err(disabled());
     }
-    render_jobs::status(state.pool()?, id)
+    render_jobs::status(state.pool()?, id, account)
         .await?
         .ok_or_else(not_found)
 }
@@ -130,54 +134,62 @@ mod tests {
     use tower::ServiceExt;
 
     use super::*;
-    use crate::{http::router, images::ImageStore, storage::LocalFileStore};
+    use crate::{
+        http::{auth, router},
+        identity::Provider,
+        images::ImageStore,
+        storage::LocalFileStore,
+    };
 
     #[tokio::test]
-    async fn public_submission_is_validated_without_admin_key() {
+    async fn compose_routes_require_a_user_session_even_with_an_admin_key() {
         let dir = tempfile::tempdir().unwrap();
         let app = router(
             None,
             ImageStore::new(LocalFileStore::new(dir.path().into())),
             None,
-            None,
+            Some(auth::TEST_KEY.into()),
+            Some(
+                Provider::new(
+                    "https://iam.example.test/realms/example".into(),
+                    "https://shiku.example.test".into(),
+                    "test-shiku".into(),
+                    "test-secret".into(),
+                )
+                .unwrap(),
+            ),
         );
-        for (body, status, reason) in [
-            (
-                r#"{"title":"卷子","question_ids":[1]}"#,
-                StatusCode::SERVICE_UNAVAILABLE,
-                "render_disabled",
-            ),
-            (
-                r#"{"title":"卷子","question_ids":[1,1]}"#,
-                StatusCode::UNPROCESSABLE_ENTITY,
-                "invalid_paper_questions",
-            ),
+        for (method, path) in [
+            ("POST", "/api/render-jobs"),
+            ("GET", "/api/render-jobs/not-an-id"),
+            ("GET", "/api/render-jobs/not-an-id/files/questions"),
         ] {
             let response = app
                 .clone()
                 .oneshot(
-                    Request::post("/api/render-jobs")
-                        .header(header::CONTENT_TYPE, "application/json")
-                        .body(Body::from(body))
+                    Request::builder()
+                        .method(method)
+                        .uri(path)
+                        .header(header::AUTHORIZATION, auth::test_authorization())
+                        .body(Body::empty())
                         .unwrap(),
                 )
                 .await
                 .unwrap();
-            assert_eq!(response.status(), status);
+            assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
             let body = to_bytes(response.into_body(), 1024).await.unwrap();
-            assert_eq!(
-                body.as_ref(),
-                format!(r#"{{"error":"{reason}"}}"#).as_bytes()
-            );
+            assert_eq!(body.as_ref(), br#"{"error":"compose_login_required"}"#);
         }
         let response = app
             .oneshot(
-                Request::get("/api/render-jobs/not-an-id")
+                Request::get("/api/compose-auth/session")
                     .body(Body::empty())
                     .unwrap(),
             )
             .await
             .unwrap();
-        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = to_bytes(response.into_body(), 1024).await.unwrap();
+        assert_eq!(body.as_ref(), br#"{"authenticated":false,"enabled":true}"#);
     }
 }
