@@ -58,6 +58,28 @@ pub(super) fn personal_routes() -> Router<AppState> {
         )
 }
 
+pub(super) fn browser_admin_routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/api/admin/check",
+            route_get(|| async { StatusCode::NO_CONTENT }),
+        )
+        .route("/api/admin/questions", route_get(search).post(create))
+        .route(
+            "/api/admin/questions/{id}",
+            route_get(get).patch(update).delete(delete),
+        )
+        .route(
+            "/api/admin/questions/{question_id}/solutions",
+            route_post(solutions::create),
+        )
+        .route(
+            "/api/admin/questions/{question_id}/solutions/{id}",
+            route_patch(solutions::update).delete(solutions::delete),
+        )
+        .layer(DefaultBodyLimit::max(MAX_JSON_BODY_BYTES))
+}
+
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum TagMatch {

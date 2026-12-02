@@ -1,0 +1,97 @@
+<header class="page-heading">
+  <h1>题目管理</h1>
+  @if (access() === 'allowed') {
+    <button type="button" class="primary" [disabled]="editorBusy()" (click)="create()">新增题目</button>
+  }
+</header>
+
+@if (auth.state() === 'signed-out') {
+  <section class="panel"><a class="text-link" [href]="auth.entry('login', '/admin')">登录后访问题目管理</a></section>
+} @else if (auth.state() === 'unavailable') {
+  <section class="panel"><button type="button" (click)="auth.check()">重试登录服务</button></section>
+} @else if (access() === 'checking') {
+  <p class="muted" role="status">正在校验管理员权限…</p>
+} @else if (access() === 'denied') {
+  <section class="panel"><p role="alert">当前账号没有题目管理权限。</p></section>
+} @else if (access() === 'unavailable') {
+  <section class="panel"><p role="alert">暂时无法校验管理员权限。</p><button type="button" (click)="check()">重试</button></section>
+} @else {
+  <section class="panel" aria-label="题目列表">
+    <form class="search" (submit)="search($event, query.value)">
+      <input #query aria-label="查找题目" type="search" maxlength="120" placeholder="输入题目 ID、题干或来源" />
+      <button type="submit" [disabled]="listLoading() || editorBusy()">查找题目</button>
+    </form>
+    @if (!editor() && error()) { <p class="error" role="alert">{{ error() }}</p> }
+    @if (!editor() && notice()) { <p class="muted" role="status">{{ notice() }}</p> }
+    @if (listLoading()) { <p class="muted" role="status">正在读取题目…</p> }
+    <ul class="results">
+      @for (question of rows(); track question.id) {
+        <li>
+          <button class="result" type="button" aria-haspopup="dialog" [disabled]="editorBusy()" (click)="open(question.id)">
+            <span>
+              <strong>{{ question.source }} @if (question.original_number !== null) { · 第 {{ question.original_number }} 题 }</strong>
+              <small>{{ question.category }} · ID {{ question.id }}</small>
+            </span>
+            <span class="text-link">编辑</span>
+          </button>
+        </li>
+      } @empty {
+        @if (!listLoading() && !error()) { <li class="muted">没有找到题目。</li> }
+      }
+    </ul>
+    @if (total() > pageSize()) {
+      <nav class="pagination" aria-label="题目列表分页">
+        <button type="button" [disabled]="page() === 1 || listLoading()" (click)="loadList(page() - 1)">上一页</button>
+        <span>第 {{ page() }} 页 · 共 {{ total() }} 道</span>
+        <button type="button" [disabled]="page() * pageSize() >= total() || listLoading()" (click)="loadList(page() + 1)">下一页</button>
+      </nav>
+    }
+  </section>
+
+  <dialog #questionEditor aria-labelledby="admin-question-heading" (close)="closed()" (cancel)="editorBusy() && $event.preventDefault()">
+    @if (editor(); as mode) {
+      <header class="modal-heading">
+        <h2 id="admin-question-heading">{{ mode === 'new' ? '新增题目' : '编辑题目 #' + selected()?.id }}</h2>
+        <button type="button" class="icon" aria-label="关闭题目编辑" autofocus [disabled]="editorBusy()" (click)="close()">
+          <svg aria-hidden="true"><use href="icons.svg#close" /></svg>
+        </button>
+      </header>
+      <div class="modal-body">
+        @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+        @if (notice()) { <p class="muted" role="status">{{ notice() }}</p> }
+        <form (submit)="save($event)">
+          <fieldset [disabled]="editorBusy()">
+            <div class="form-row">
+              <label>分类<input name="category" [value]="form.category" maxlength="120" required /></label>
+              <label>原题号<input name="original_number" [value]="form.original_number ?? ''" type="number" min="1" step="1" /></label>
+            </div>
+            <label>来源<input name="source" [value]="form.source" maxlength="300" required /></label>
+            <label>题干（LaTeX）<textarea name="stem" [value]="form.stem" (input)="form.stem = $any($event.target).value" maxlength="6000" rows="6" required></textarea></label>
+            @if (form.stem) { <details><summary>预览题干</summary><app-latex-content [source]="form.stem" /></details> }
+            <label>标签<input name="tags" [value]="form.tags" placeholder="用逗号分隔多个标签" /></label>
+            <label>备注<textarea name="notes" [value]="form.notes" maxlength="2000" rows="2"></textarea></label>
+            <div class="button-row">
+              @if (selected()) {
+                <button type="button" class="danger" (click)="confirmDelete.set(!confirmDelete())">下架题目</button>
+              }
+              <button type="submit" class="primary" [disabled]="editorBusy()">{{ editorBusy() ? '正在保存…' : '保存题目' }}</button>
+            </div>
+          </fieldset>
+        </form>
+        @if (selected(); as question) {
+          @if (confirmDelete()) {
+            <div class="confirm">
+              <span>确认下架题目 #{{ question.id }}？</span>
+              <button class="danger" type="button" [disabled]="editorBusy()" (click)="remove()">确认下架</button>
+              <button type="button" [disabled]="editorBusy()" (click)="confirmDelete.set(false)">取消</button>
+            </div>
+          }
+          <app-solutions-admin [questionId]="question.id" [solutions]="question.solutions ?? []"
+            [disabled]="editorBusy()" (changed)="refreshSolutions()" (rejected)="failed($event)" />
+        } @else {
+          <p class="muted">保存题目后可在此卡片添加解答。</p>
+        }
+      </div>
+    }
+  </dialog>
+}

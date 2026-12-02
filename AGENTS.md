@@ -2,7 +2,7 @@
 
 ## 项目结构
 
-- `frontend/`：Angular 公共查询、题目详情和 TeX 下载。不要在网页加入写操作或 API Key。
+- `frontend/`：Angular 公共查询、题目详情、组卷和个人收藏。题库管理写操作走 `/api/admin`，由 MaggotIAM 鉴权。API Key 仅供 CLI 使用。
 - `backend/`：Rust/Axum 与 PostgreSQL。HTTP 路由放在 `src/http/`，持久化放在 `src/questions/`，表结构变更新增迁移，不改已应用的迁移。
 - `cli/`：Rust 命令行，走同一套 HTTP API，不直接访问数据库。JSON 格式和退出码约定详见 `cli/README.md`。
 

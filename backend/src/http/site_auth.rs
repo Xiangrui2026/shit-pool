@@ -1,5 +1,5 @@
 use axum::{
-    Json, Router,
+    Extension, Json, Router,
     extract::{Query, Request, State},
     http::{HeaderMap, HeaderValue, Method, StatusCode, header},
     middleware::Next,
@@ -27,12 +27,40 @@ pub(super) fn routes() -> Router<AppState> {
         .route("/api/compose-auth/logout", post(logout))
 }
 
+pub(super) async fn avatar(
+    State(state): State<AppState>,
+    Extension(account): Extension<Account>,
+) -> Result<Response, ApiError> {
+    let Some(directory) = provider(&state)?.directory.as_ref() else {
+        return Ok(StatusCode::NO_CONTENT.into_response());
+    };
+    match directory.avatar(&account).await {
+        Ok(Some(png)) => Ok((
+            [
+                (header::CONTENT_TYPE, "image/png"),
+                (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+                (
+                    header::HeaderName::from_static("cross-origin-resource-policy"),
+                    "same-origin",
+                ),
+            ],
+            png,
+        )
+            .into_response()),
+        Ok(None) => Ok(StatusCode::NO_CONTENT.into_response()),
+        Err(()) => Err(ApiError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "avatar_unavailable",
+        )),
+    }
+}
+
 pub(super) async fn require_account(
     State(state): State<AppState>,
     request: Request,
     next: Next,
 ) -> Result<Response, ApiError> {
-    authenticated(state, request, next, "compose_login_required").await
+    authenticated(state, request, next, "compose_login_required", false).await
 }
 
 pub(super) async fn require_user(
@@ -40,7 +68,15 @@ pub(super) async fn require_user(
     request: Request,
     next: Next,
 ) -> Result<Response, ApiError> {
-    authenticated(state, request, next, "login_required").await
+    authenticated(state, request, next, "login_required", false).await
+}
+
+pub(super) async fn require_question_admin(
+    State(state): State<AppState>,
+    request: Request,
+    next: Next,
+) -> Result<Response, ApiError> {
+    authenticated(state, request, next, "login_required", true).await
 }
 
 async fn authenticated(
@@ -48,6 +84,7 @@ async fn authenticated(
     mut request: Request,
     next: Next,
     missing: &'static str,
+    admin: bool,
 ) -> Result<Response, ApiError> {
     let provider = provider(&state)?;
     let account = account(&state, provider, request.headers())
@@ -58,6 +95,25 @@ async fn authenticated(
         Method::GET | Method::HEAD | Method::OPTIONS
     ) {
         require_origin(provider, request.headers())?;
+    }
+    if admin {
+        let unavailable = || {
+            ApiError::new(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "admin_authorization_unavailable",
+            )
+        };
+        let directory = provider.directory.as_ref().ok_or_else(unavailable)?;
+        if !directory
+            .admin_allowed(&account)
+            .await
+            .map_err(|_| unavailable())?
+        {
+            return Err(ApiError::new(
+                StatusCode::FORBIDDEN,
+                "question_admin_required",
+            ));
+        }
     }
     request.extensions_mut().insert(account);
     Ok(uncached(next.run(request).await))

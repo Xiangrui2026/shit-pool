@@ -74,18 +74,21 @@ jobs:
         run: |
           export SHIT_POOL_SITE=:80 SHIT_POOL_BIND_IP=127.0.0.1 SHIT_POOL_HTTP_PORT=18080 SHIT_POOL_HTTPS_PORT=18443
           export SHIT_POOL_WEB_ORIGIN=http://127.0.0.1:18080
-          export SHIT_POOL_OIDC_ISSUER=https://iam.example.test/realms/smoke
+          export SHIT_POOL_OIDC_ISSUER=http://127.0.0.1:18777/realms/smoke
           export SHIT_POOL_OIDC_CLIENT_ID=shiku-smoke
           SHIT_POOL_OIDC_CLIENT_SECRET="$(openssl rand -hex 32)"
+          SHIT_POOL_IAM_AUTHZ_CLIENT_SECRET="$(openssl rand -hex 32)"
           POSTGRES_PASSWORD="$(openssl rand -hex 32)"
           SHIT_POOL_ADMIN_KEY="$(openssl rand -hex 32)"
           SHIT_POOL_DOCKER_GID="$(stat -c '%g' /var/run/docker.sock)"
-          export POSTGRES_PASSWORD SHIT_POOL_ADMIN_KEY SHIT_POOL_DOCKER_GID SHIT_POOL_OIDC_CLIENT_SECRET
+          export POSTGRES_PASSWORD SHIT_POOL_ADMIN_KEY SHIT_POOL_DOCKER_GID SHIT_POOL_OIDC_CLIENT_SECRET SHIT_POOL_IAM_AUTHZ_CLIENT_SECRET
           compose() { docker compose -p shit-pool-ci -f compose.prod.yaml "$@"; }
+          fixture_container="shiku-ci-iam-$GITHUB_RUN_ID"
           phase="validate Compose"
           detail=""
           started="$(date --iso-8601=seconds)"
           cleanup() {
+            docker rm -f "$fixture_container" >/dev/null 2>&1 || true
             if [ "$1" -ne 0 ]; then
               services="$(compose ps --all --format '{{.Service}}={{.Status}}' | paste -sd ';' - || true)"
               exits="$(docker events --since "$started" --until "$(date --iso-8601=seconds)" \
@@ -101,6 +104,55 @@ jobs:
           compose config --quiet
           phase="start Compose"
           compose up --detach --wait --wait-timeout 90
+          phase="start the isolated IAM API fixture"
+          cat > "$RUNNER_TEMP/iam-fixture.py" <<'PY'
+          import base64
+          import json
+          import os
+          from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+          from urllib.parse import parse_qs
+
+          issuer = os.environ["SHIT_POOL_OIDC_ISSUER"]
+          credential = "shiku-authz-check:" + os.environ["SHIT_POOL_IAM_AUTHZ_CLIENT_SECRET"]
+          basic = "Basic " + base64.b64encode(credential.encode()).decode()
+          png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMITdsNAAKKAXcM7H+jAAAAAElFTkSuQmCC")
+
+          class Handler(BaseHTTPRequestHandler):
+              def log_message(self, *args):
+                  pass
+
+              def respond(self, status, content_type="application/json", body=b""):
+                  self.send_response(status)
+                  self.send_header("Content-Type", content_type)
+                  self.send_header("Content-Length", str(len(body)))
+                  self.end_headers()
+                  self.wfile.write(body)
+
+              def do_POST(self):
+                  data = self.rfile.read(int(self.headers["Content-Length"]))
+                  if self.path == "/realms/smoke/protocol/openid-connect/token":
+                      fields = parse_qs(data.decode())
+                      if self.headers.get("Authorization") != basic or fields.get("grant_type") != ["client_credentials"] or fields.get("scope") != ["authz.check authz.avatar.read"]:
+                          return self.respond(401)
+                      return self.respond(200, body=b'{"access_token":"test-directory-token","expires_in":300}')
+                  if self.headers.get("Authorization") != "Bearer test-directory-token":
+                      return self.respond(401)
+                  request = json.loads(data)
+                  subject = request.get("subject", {})
+                  allowed = subject == {"issuer": issuer, "subject": "owner"}
+                  if self.path == "/v1/authorization/check-subject-attribute" and request.get("key") == "shitpool_admin":
+                      return self.respond(200, body=json.dumps({"allowed": allowed}).encode())
+                  if self.path == "/v1/authorization/subject-avatar" and "key" not in request:
+                      return self.respond(200, "image/png", png) if allowed else self.respond(204)
+                  self.respond(404)
+
+          ThreadingHTTPServer(("127.0.0.1", 18777), Handler).serve_forever()
+          PY
+          api_container="$(compose ps --quiet api)"
+          docker run --detach --name "$fixture_container" --network "container:$api_container" \
+            --env SHIT_POOL_IAM_AUTHZ_CLIENT_SECRET --env SHIT_POOL_OIDC_ISSUER \
+            --mount "type=bind,source=$RUNNER_TEMP/iam-fixture.py,target=/fixture.py,readonly" \
+            python:3.12-alpine python /fixture.py >/dev/null
           base=http://127.0.0.1:18080
           phase="check the web and API routes"
           curl --fail --silent --show-error --retry 5 --retry-connrefused "$base/compose" | grep -qi '<app-root'
@@ -122,7 +174,7 @@ jobs:
           phase="verify anonymous access and compose authentication"
           curl --fail --silent --show-error "$base/api/auth/session" | jq -e '.enabled and (.authenticated | not)'
           profile_url="$(curl --fail --silent --show-error --output /dev/null --write-out '%{redirect_url}' "$base/api/auth/profile")"
-          test "$profile_url" = 'https://iam.example.test/'
+          test "$profile_url" = 'http://127.0.0.1:18777/'
           paper="$(jq -nc --argjson id "$id" '{title:"CChO 排版检查",question_ids:[$id]}')"
           status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
             --header "$auth" --header 'Content-Type: application/json' --data "$paper" "$base/api/render-jobs")"
@@ -144,6 +196,37 @@ jobs:
           curl --fail --silent --show-error --cookie "$cookie" "$base/api/auth/session" | jq -e '.authenticated and (.username == "owner")'
           owner_request() { curl --fail --silent --show-error --cookie "$cookie" --header "Origin: $base" "$@"; }
           http_code() { curl --silent --show-error --output /dev/null --write-out '%{http_code}' "$@"; }
+          phase="verify explicit admin access and current-account avatars"
+          check_url="$base/api/admin/check"
+          avatar_url="$base/api/auth/avatar"
+          test "$(http_code --header "$auth" "$check_url")" = 401
+          test "$(http_code "$avatar_url")" = 401
+          for attempt in $(seq 1 10); do
+            status="$(http_code --cookie "$cookie" "$check_url")"
+            if [ "$status" = 204 ]; then break; fi
+            sleep 1
+          done
+          test "$status" = 204
+          test "$(http_code --cookie "$other_cookie" "$check_url")" = 403
+          test "$(http_code --cookie "$other_cookie" "$avatar_url")" = 204
+          owner_request "$avatar_url" --output "$RUNNER_TEMP/avatar.png"
+          test "$(od -An -N8 -tx1 "$RUNNER_TEMP/avatar.png" | tr -d ' \n')" = '89504e470d0a1a0a'
+
+          phase="manage a question and its independent solutions in the browser API"
+          admin_url="$base/api/admin/questions"
+          test "$(http_code --cookie "$other_cookie" --header "Origin: $base" --header 'Content-Type: application/json' --data "$question" "$admin_url")" = 403
+          managed="$(owner_request --header 'Content-Type: application/json' --data '{"category":"CI","source":"IAM CRUD","stem":"Compute 2+2."}' "$admin_url" | jq -er '.id')"
+          managed_url="$admin_url/$managed"
+          owner_request --request PATCH --header 'Content-Type: application/json' --data '{"notes":"Updated"}' "$managed_url" | jq -e --argjson id "$managed" '.id == $id'
+          first_solution="$(owner_request --header 'Content-Type: application/json' --data '{"title":"解法一","body":"$4$"}' "$managed_url/solutions" | jq -er '.id')"
+          second_solution="$(owner_request --header 'Content-Type: application/json' --data '{"title":"解法二","body":"$2+2=4$"}' "$managed_url/solutions" | jq -er '.id')"
+          owner_request --request PATCH --header 'Content-Type: application/json' --data '{"title":"备用解法","make_default":true}' "$managed_url/solutions/$second_solution"
+          owner_request "$managed_url" | jq -e --argjson id "$second_solution" '.notes == "Updated" and (.solutions | length == 2) and .solutions[0].id == $id and .solutions[0].is_default'
+          owner_request --request DELETE "$managed_url/solutions/$first_solution"
+          owner_request "$managed_url" | jq -e '.solutions | length == 1'
+          owner_request --request DELETE "$managed_url"
+          test "$(http_code "$base/api/questions/$managed")" = 404
+
           phase="verify account voting and the historical score"
           rating="$base/api/questions/$id/rating"
           test "$(http_code --header 'Content-Type: application/json' --data '{"vote":"star"}' "$rating")" = 401

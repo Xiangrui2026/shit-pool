@@ -102,8 +102,15 @@ pub(crate) fn router(
         .route("/api/questions/{id}/export", get(export::download))
         .merge(site_auth::routes())
         .merge(
+            questions::browser_admin_routes().route_layer(middleware::from_fn_with_state(
+                state.clone(),
+                site_auth::require_question_admin,
+            )),
+        )
+        .merge(
             favorites::routes()
                 .merge(questions::personal_routes())
+                .route("/api/auth/avatar", get(site_auth::avatar))
                 .route_layer(middleware::from_fn_with_state(
                     state.clone(),
                     site_auth::require_user,

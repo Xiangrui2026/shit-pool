@@ -2,6 +2,7 @@ mod config;
 mod db;
 mod favorites;
 mod http;
+mod iam_directory;
 mod identity;
 mod images;
 mod paper_drafts;

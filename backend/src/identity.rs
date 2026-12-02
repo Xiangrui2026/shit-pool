@@ -9,7 +9,7 @@ use openidconnect::{
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 
-use crate::config::optional_var;
+use crate::{config::optional_var, iam_directory::IamDirectory};
 
 pub(crate) struct Provider {
     issuer: IssuerUrl,
@@ -19,6 +19,7 @@ pub(crate) struct Provider {
     http: reqwest::Client,
     pub origin: String,
     pub secure: bool,
+    pub directory: Option<IamDirectory>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -53,7 +54,15 @@ impl Provider {
         match (issuer, origin, id, secret) {
             (None, None, None, None) => Ok(None),
             (Some(issuer), Some(origin), Some(id), Some(secret)) => {
-                Self::new(issuer, origin, id, secret).map(Some)
+                let mut provider = Self::new(issuer, origin, id, secret)?;
+                if let Some(secret) = optional_var("SHIT_POOL_IAM_AUTHZ_CLIENT_SECRET")? {
+                    provider.directory = Some(IamDirectory::new(
+                        provider.issuer.url(),
+                        secret,
+                        provider.http.clone(),
+                    ));
+                }
+                Ok(Some(provider))
             }
             _ => Err("Set all four SHIT_POOL OIDC settings together".into()),
         }
@@ -88,6 +97,7 @@ impl Provider {
             http,
             origin,
             secure: site.scheme() == "https",
+            directory: None,
         })
     }
 

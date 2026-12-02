@@ -113,6 +113,12 @@ sudo systemctl start shit-pool-deploy.service
 
 题目可以收藏到多个个人目录，每个账号都有固定「错题集」。点题目卡片右下角的「收藏」即可选择目录，目录内可以预览、移除题目并加入组卷。排行榜保留原有分数，此后每账号对每题最多记一票，点赞和点踩可切换或撤回。
 
+### 网页题目管理
+
+`/admin` 提供题目管理。题干和所有解答在同一张编辑卡片，解答支持单独编辑、删除及设为默认。题目删除沿用软删除。
+
+在生产 VPS 运行 `bash deploy/configure-shiku-directory.sh` 为石库接上 MaggotIAM 的主体属性和头像接口。石库仅允许 MaggotIAM 中 `shiku` 应用的布尔主体属性 `shitpool_admin=true` 通过管理校验。通过 IAM「属性」页为指定用户赋值。每次管理请求重新检查，撤销属性后立即生效。服务凭据保存在生产环境，CLI 继续使用自己的 API Key。顶栏从当前登录账号读取头像，无头像时显示默认图标。
+
 在 MaggotIAM 应用目录中使用 `shiku` 登记「SHIT-Pool 石库」。在生产 VPS 上以 root 运行 `bash deploy/configure-maggot-iam.sh`，可为现有 Keycloak realm 登记保密客户端 `shiku-web`，并将其配置写入 `/opt/shit-pool/.env.production`。客户端使用授权码及 PKCE S256，精确回调为 `https://www.shitpool.click/api/compose-auth/callback`。注册使用支持 `prompt=create` 且开启自助注册的 Keycloak realm，成功后返回石库原页面。服务端配置包含 `SHIT_POOL_OIDC_ISSUER`、`SHIT_POOL_OIDC_CLIENT_ID`、`SHIT_POOL_OIDC_CLIENT_SECRET` 和 `SHIT_POOL_WEB_ORIGIN`。会话有效期为两小时，退出石库会注销本应用会话。
 
 直接运行开发后端时排版默认关闭。若要测试组卷，请配置上述 OIDC 参数，登记开发环境的精确回调，再使用支持 Linux 容器的 Docker 构建本地镜像：

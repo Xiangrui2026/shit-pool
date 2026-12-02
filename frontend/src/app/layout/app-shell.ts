@@ -1,9 +1,10 @@
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 
 import { SiteAuth } from '../core/api/site-auth';
+import { AdminQuestionsApi } from '../core/api/admin-questions-api';
 
 @Component({
   selector: 'app-root',
@@ -19,6 +20,10 @@ export class AppShell {
   protected readonly auth = inject(SiteAuth);
   protected readonly loggingOut = signal(false);
   protected readonly logoutError = signal(false);
+  protected readonly avatarReady = signal(false);
+  protected readonly adminAllowed = signal(false);
+  private readonly admin = inject(AdminQuestionsApi);
+  private checkingAdmin = false;
   private readonly router = inject(Router);
   private readonly query = toSignal(inject(ActivatedRoute).queryParamMap);
   private readonly navigation = toSignal(this.router.events.pipe(filter((event) => event instanceof NavigationEnd)));
@@ -28,6 +33,25 @@ export class AppShell {
 
   constructor() {
     void this.auth.check();
+    effect(() => {
+      if (this.auth.state() !== 'signed-in') {
+        this.avatarReady.set(false);
+        this.adminAllowed.set(false);
+      }
+    });
+  }
+
+  protected async checkAdmin(event: Event): Promise<void> {
+    if (event.target !== this.accountMenu()?.nativeElement || !this.accountMenu()?.nativeElement.open || this.checkingAdmin) return;
+    this.checkingAdmin = true;
+    try {
+      await this.admin.check();
+      this.adminAllowed.set(this.auth.state() === 'signed-in');
+    } catch {
+      this.adminAllowed.set(false);
+    } finally {
+      this.checkingAdmin = false;
+    }
   }
 
   protected async logout(): Promise<void> {

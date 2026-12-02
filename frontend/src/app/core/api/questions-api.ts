@@ -61,7 +61,7 @@ export interface QueryFilters {
   tagMatch: TagMatch;
 }
 
-interface SearchPage {
+export interface SearchPage {
   items: Question[];
   page: number;
   page_size: number;

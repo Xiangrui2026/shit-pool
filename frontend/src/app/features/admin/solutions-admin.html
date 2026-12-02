@@ -1,0 +1,47 @@
+<section class="solutions" aria-label="题目解答">
+  <header class="page-heading">
+    <h3>解答 @if (solutions().length) { <small>{{ solutions().length }} 种</small> }</h3>
+    <button type="button" [disabled]="busy() || disabled()" (click)="edit()">新增解答</button>
+  </header>
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  @for (solution of solutions(); track solution.id) {
+    <article class="solution">
+      <header class="page-heading">
+        <strong>{{ solution.title }} @if (solution.is_default) { <small class="badge">默认</small> }</strong>
+        <div class="button-row">
+          <button type="button" [disabled]="busy() || disabled()" (click)="edit(solution)">编辑</button>
+          @if (!solution.is_default) {
+            <button type="button" [disabled]="busy() || disabled()" (click)="makeDefault(solution.id)">设为默认</button>
+          }
+          <button type="button" class="danger" [disabled]="busy() || disabled()" (click)="deleting.set(solution.id)">删除</button>
+        </div>
+      </header>
+      <app-latex-content [source]="solution.body" />
+      @if (deleting() === solution.id) {
+        <div class="confirm">
+          <span>删除「{{ solution.title }}」？</span>
+          <button type="button" class="danger" [disabled]="busy() || disabled()" (click)="remove(solution.id)">确认删除</button>
+          <button type="button" [disabled]="busy()" (click)="deleting.set(null)">取消</button>
+        </div>
+      }
+      @if (editing() === solution.id) { <ng-container [ngTemplateOutlet]="solutionForm" /> }
+    </article>
+  } @empty {
+    <p class="muted">这道题还没有解答。</p>
+  }
+  @if (editing() === 'new') { <ng-container [ngTemplateOutlet]="solutionForm" /> }
+</section>
+
+<ng-template #solutionForm>
+  <form class="solution-form" (submit)="save($event)">
+    <fieldset [disabled]="busy() || disabled()">
+      <label>解答标题<input name="title" [value]="form.title" maxlength="120" required /></label>
+      <label>解答正文（LaTeX）<textarea name="body" [value]="form.body" maxlength="8000" rows="5" required></textarea></label>
+      <label class="checkbox"><input type="checkbox" name="make_default" />设为默认解答</label>
+      <div class="button-row">
+        <button type="button" (click)="editing.set(null)">取消</button>
+        <button class="primary" type="submit" [disabled]="busy()">保存解答</button>
+      </div>
+    </fieldset>
+  </form>
+</ng-template>

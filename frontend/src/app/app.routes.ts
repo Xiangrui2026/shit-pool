@@ -28,6 +28,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/favorites/favorites').then((module) => module.Favorites),
   },
   {
+    path: 'admin',
+    title: '题目管理 · SHIT-Pool 石库',
+    loadComponent: () => import('./features/admin/questions-admin').then((module) => module.QuestionsAdmin),
+  },
+  {
     path: 'feedback',
     title: '反馈问题 · SHIT-Pool 石库',
     loadComponent: () => import('./features/site-info/feedback').then((module) => module.Feedback),
