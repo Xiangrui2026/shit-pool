@@ -84,7 +84,7 @@ async fn register(
 }
 
 async fn profile(State(state): State<AppState>) -> Result<Response, ApiError> {
-    let url = provider(&state)?.account_url();
+    let url = provider(&state)?.account_portal_url();
     Ok(uncached(Redirect::to(url.as_str())))
 }
 

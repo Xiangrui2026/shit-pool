@@ -122,7 +122,7 @@ jobs:
           phase="verify anonymous access and compose authentication"
           curl --fail --silent --show-error "$base/api/auth/session" | jq -e '.enabled and (.authenticated | not)'
           profile_url="$(curl --fail --silent --show-error --output /dev/null --write-out '%{redirect_url}' "$base/api/auth/profile")"
-          test "$profile_url" = "$SHIT_POOL_OIDC_ISSUER/account/"
+          test "$profile_url" = 'https://iam.example.test/'
           paper="$(jq -nc --argjson id "$id" '{title:"CChO 排版检查",question_ids:[$id]}')"
           status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
             --header "$auth" --header 'Content-Type: application/json' --data "$paper" "$base/api/render-jobs")"

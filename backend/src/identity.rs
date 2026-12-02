@@ -41,14 +41,8 @@ impl Provider {
         account.issuer == self.issuer.as_str()
     }
 
-    pub(crate) fn account_url(&self) -> Url {
-        let mut url = self.issuer.url().clone();
-        url.path_segments_mut()
-            .expect("validated issuer URL")
-            .pop_if_empty()
-            .push("account")
-            .push("");
-        url
+    pub(crate) fn account_portal_url(&self) -> Url {
+        self.issuer.url().join("/").expect("validated issuer URL")
     }
 
     pub(crate) fn from_env() -> Result<Option<Self>, Box<dyn std::error::Error>> {
