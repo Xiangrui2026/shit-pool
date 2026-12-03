@@ -1,15 +1,15 @@
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use sqlx::{PgPool, Postgres, Transaction};
 
 use super::{checked, latex_source, present_string, validate};
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct NewSolution {
-    title: String,
-    body: String,
+    pub title: String,
+    pub body: String,
     #[serde(default)]
-    make_default: bool,
+    pub make_default: bool,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -65,7 +65,17 @@ pub(crate) async fn add_solution(
     if solution.make_default {
         clear_preferred(&mut transaction, question_id).await?;
     }
-    let id = sqlx::query_scalar(
+    let id = insert_solution_in(&mut transaction, question_id, solution).await?;
+    transaction.commit().await?;
+    Ok(Some(id))
+}
+
+pub(crate) async fn insert_solution_in(
+    transaction: &mut Transaction<'_, Postgres>,
+    question_id: i32,
+    solution: NewSolution,
+) -> Result<i32, sqlx::Error> {
+    sqlx::query_scalar(
         "INSERT INTO question_solutions (question_id, title, body, is_preferred)
          VALUES ($1, $2, $3, $4) RETURNING id",
     )
@@ -73,10 +83,8 @@ pub(crate) async fn add_solution(
     .bind(solution.title)
     .bind(solution.body)
     .bind(solution.make_default)
-    .fetch_one(&mut *transaction)
-    .await?;
-    transaction.commit().await?;
-    Ok(Some(id))
+    .fetch_one(&mut **transaction)
+    .await
 }
 
 pub(crate) async fn update_solution(

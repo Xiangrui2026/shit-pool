@@ -41,23 +41,31 @@
               <label class="review-selector">预览题目
                 <select #questionPicker [value]="active()" (change)="active.set(+questionPicker.value)">
                   @for (item of batch.questions; track $index) {
-                    <option [value]="$index">{{ item.source }} · 第 {{ item.original_number }} 题</option>
+                    <option [value]="$index">{{ item.question.source }} · 第 {{ item.question.original_number }} 题</option>
                   }
                 </select>
               </label>
               @if (question(); as item) {
                 <dl>
-                  <dt>分类</dt><dd>{{ item.category }}</dd>
-                  @if (item.tags) { <dt>标签</dt><dd>{{ item.tags }}</dd> }
-                  @if (item.notes) { <dt>备注</dt><dd>{{ item.notes }}</dd> }
+                  <dt>分类</dt><dd>{{ item.question.category }}</dd>
+                  @if (item.question.tags) { <dt>标签</dt><dd>{{ item.question.tags }}</dd> }
+                  @if (item.question.notes) { <dt>备注</dt><dd>{{ item.question.notes }}</dd> }
                 </dl>
                 <section class="review-content"><h4>题干</h4>
-                  <app-latex-content [source]="item.stem" [imageBase]="api.imageBase(batch.id)" />
+                  <app-latex-content [source]="item.question.stem" [imageBase]="api.imageBase(batch.id)" />
                 </section>
-                @if (item.answer) {
-                  <section class="review-content"><h4>解答</h4>
-                    <app-latex-content [source]="item.answer" [imageBase]="api.imageBase(batch.id)" />
-                  </section>
+                @for (solution of item.solutions; track solution) {
+                  <details class="review-content review-solution" [open]="solution.make_default">
+                    <summary>
+                      {{ solution.title }}
+                      @if (solution.make_default) { <span class="solution-default">默认</span> }
+                    </summary>
+                    @if (solution.body) {
+                      <app-latex-content [source]="solution.body" [imageBase]="api.imageBase(batch.id)" />
+                    }
+                  </details>
+                } @empty {
+                  <p class="forum-muted">这道题暂无解答。</p>
                 }
               }
               <div class="forum-actions review-actions">

@@ -10,7 +10,8 @@ pub(crate) use repository::{
     soft_delete, tags, update,
 };
 pub(crate) use solutions::{
-    NewSolution, SolutionPatch, add_solution, delete_solution, lock_question, update_solution,
+    NewSolution, SolutionPatch, add_solution, delete_solution, insert_solution_in, lock_question,
+    update_solution,
 };
 
 use serde::{Deserialize, Serialize};

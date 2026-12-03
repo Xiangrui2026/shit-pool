@@ -277,7 +277,9 @@ jobs:
           test "$(http_code "$reviews/$submission")" = 401
           test "$(http_code --cookie "$other_cookie" --header "Origin: $base" --request POST "$reviews/$submission/publish")" = 403
           staged="$(owner_request "$reviews/$submission")"
-          filename="$(jq -er '.questions[0].stem | capture("images/(?<name>[0-9a-f]{64}\\.png)").name' <<< "$staged")"
+          jq -e '([.questions[0].solutions[].title] == ["换序积分","参考解答"])
+            and .questions[0].solutions[1].make_default and (.questions[1].solutions == [])' <<< "$staged"
+          filename="$(jq -er '.questions[0].solutions[0].body | capture("images/(?<name>[0-9a-f]{64}\\.png)").name' <<< "$staged")"
           test "$(http_code "$base/api/images/$filename")" = 404
           test "$(http_code --cookie "$cookie" "$reviews/$submission/images/$filename")" = 200
           published="$(owner_request --request POST "$reviews/$submission/publish")"
@@ -285,8 +287,11 @@ jobs:
           question_id="$(jq -er '.published_ids[0]' <<< "$published")"
           curl --fail --silent --show-error "$submissions/$submission" | jq -e '.status == "published"'
           curl --fail --silent --show-error "$base/api/questions/$question_id" |
-            jq -e '.original_number == 1 and .category == "数学-分析学" and (.answer | contains("\\int_0^1"))'
+            jq -e '.original_number == 1 and .category == "数学-分析学" and (.answer | contains("\\int_0^1"))
+              and ([.solutions[].title] == ["参考解答","换序积分"]) and .solutions[0].is_default'
           test "$(http_code "$base/api/images/$filename")" = 200
+          curl --fail --silent --show-error "$base/api/questions/$question_id/export" --output "$RUNNER_TEMP/submission.zip"
+          unzip -Z1 "$RUNNER_TEMP/submission.zip" | grep -Fx "images/$filename"
           test "$(http_code --cookie "$cookie" --header "Origin: $base" --request POST "$reviews/$submission/publish")" = 409
 
           phase="issue and revoke a CLI access token"

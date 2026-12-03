@@ -7,10 +7,13 @@ use tokio::{
 
 use crate::{
     images::{ImageStore, PreparedImage},
-    questions::{self, NewQuestion},
+    questions,
 };
 
-use super::{MAX_UPLOAD, format::Draft};
+use super::{
+    MAX_UPLOAD,
+    format::{Draft, DraftQuestion},
+};
 
 const CHUNK_BYTES: usize = 4 * 1024 * 1024;
 
@@ -30,7 +33,7 @@ const SUMMARY: &str = "id, status, question_count, published_ids, error,
 #[derive(Serialize, FromRow)]
 pub(crate) struct Review {
     id: String,
-    questions: Json<Vec<NewQuestion>>,
+    questions: Json<Vec<DraftQuestion>>,
 }
 
 #[derive(FromRow)]
@@ -250,17 +253,17 @@ pub(crate) async fn publish(
     sqlx::query("SELECT pg_advisory_xact_lock(841700, 2)")
         .execute(&mut *tx)
         .await?;
-    let Json(questions): Json<Vec<NewQuestion>> = sqlx::query_scalar(
+    let Json(questions): Json<Vec<DraftQuestion>> = sqlx::query_scalar(
         "SELECT draft FROM question_submissions WHERE id = $1 AND status = 'review' FOR UPDATE",
     )
     .bind(id)
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(PublishError::NotReviewable)?;
-    let sources: Vec<_> = questions.iter().map(|question| &question.source).collect();
+    let sources: Vec<_> = questions.iter().map(|item| &item.question.source).collect();
     let numbers: Vec<_> = questions
         .iter()
-        .map(|question| question.original_number.unwrap())
+        .map(|item| item.question.original_number.unwrap())
         .collect();
     let collision: bool = sqlx::query_scalar(
         "SELECT EXISTS (
@@ -296,8 +299,12 @@ pub(crate) async fn publish(
             .map_err(|_| PublishError::ImageStorage)?;
     }
     let mut ids = Vec::with_capacity(questions.len());
-    for question in questions {
-        ids.push(questions::insert_in(&mut tx, question).await?);
+    for item in questions {
+        let question_id = questions::insert_in(&mut tx, item.question).await?;
+        for solution in item.solutions {
+            questions::insert_solution_in(&mut tx, question_id, solution).await?;
+        }
+        ids.push(question_id);
     }
     sqlx::query(
         "UPDATE question_submissions SET status = 'published', draft = NULL,

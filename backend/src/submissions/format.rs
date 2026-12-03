@@ -4,17 +4,18 @@ use std::{
     io::{Read, Seek, SeekFrom, Write},
 };
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     images::{ImageStore, MAX_IMAGE_SIZE},
-    questions::NewQuestion,
+    questions::{NewQuestion, NewSolution},
 };
 
 use super::{MAX_EXPANDED, latex};
 
 const MAX_QUESTIONS: usize = 100;
 const MAX_IMAGES: usize = 8;
+const MAX_SOLUTIONS: usize = 8;
 const MAX_TEXT_BYTES: usize = 64 * 1024;
 const ANSWER_MARKER: &str = "% SHITPOOL-ANSWER";
 
@@ -23,6 +24,7 @@ struct Files {
     tex: Option<FileRange>,
     metadata: Option<FileRange>,
     images: HashMap<String, FileRange>,
+    solutions: HashMap<String, FileRange>,
 }
 
 #[derive(Deserialize)]
@@ -33,10 +35,27 @@ struct Metadata {
     tags: Vec<String>,
     #[serde(default)]
     notes: String,
+    #[serde(default)]
+    solutions: Vec<SolutionMetadata>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SolutionMetadata {
+    file: String,
+    title: String,
+    #[serde(default)]
+    make_default: bool,
+}
+
+#[derive(Deserialize, Serialize)]
+pub(crate) struct DraftQuestion {
+    pub question: NewQuestion,
+    pub solutions: Vec<NewSolution>,
 }
 
 pub(super) struct Draft {
-    pub questions: Vec<NewQuestion>,
+    pub questions: Vec<DraftQuestion>,
     pub images: BTreeMap<String, FileRange>,
     pub image_file: File,
 }
@@ -90,6 +109,14 @@ pub(super) fn parse(mut input: impl Read + Seek) -> Result<Draft, String> {
             {
                 files.images.insert(image.to_owned(), range);
             }
+            ("solutions", Some(solution), None)
+                if solution_filename(solution) && range.length <= MAX_TEXT_BYTES =>
+            {
+                if files.solutions.len() >= MAX_SOLUTIONS {
+                    return Err(format!("{source}/{number} · too_many_solutions"));
+                }
+                files.solutions.insert(solution.to_owned(), range);
+            }
             (name, None, None)
                 if name.ends_with(".tex")
                     && files.tex.is_none()
@@ -132,7 +159,7 @@ fn normalize(
     files: Files,
     input: &mut (impl Read + Seek),
     draft: &mut Draft,
-) -> Result<NewQuestion, String> {
+) -> Result<DraftQuestion, String> {
     let tex = text(input, files.tex).ok_or("missing_or_invalid_tex")?;
     let metadata = text(input, files.metadata).ok_or("missing_or_invalid_markdown")?;
     let json = metadata
@@ -149,21 +176,11 @@ fn normalize(
         return Err("invalid_tags".into());
     }
 
-    let mut stem = String::new();
-    let mut answer = String::new();
-    let mut in_answer = false;
-    for line in tex.split_inclusive('\n') {
-        if line.trim() == ANSWER_MARKER {
-            if in_answer {
-                return Err("duplicate_answer_marker".into());
-            }
-            in_answer = true;
-        } else if in_answer {
-            answer.push_str(line);
-        } else {
-            stem.push_str(line);
-        }
+    let (stem, legacy) = split_legacy(&tex)?;
+    if legacy.is_some() && (!metadata.solutions.is_empty() || !files.solutions.is_empty()) {
+        return Err("mixed_solution_formats".into());
     }
+    let declared_solutions = read_solutions(input, files.solutions, metadata.solutions)?;
     let mut named = HashMap::new();
     let mut register_image = |name: &str| {
         if let Some(saved) = named.get(name) {
@@ -196,22 +213,116 @@ fn normalize(
         }
         Ok(saved)
     };
-    let stem = latex::rewrite(&stem, &mut register_image)?;
-    let answer = latex::rewrite(&answer, &mut register_image)?;
+    let stem = latex::rewrite(stem, &mut register_image)?;
+    let mut solutions = Vec::new();
+    if let Some(body) = legacy {
+        let body = latex::rewrite(body, &mut register_image)?;
+        if !body.is_empty() {
+            solutions.push(
+                NewSolution {
+                    title: "默认解答".into(),
+                    body,
+                    make_default: true,
+                }
+                .validated()?,
+            );
+        }
+    }
+    for (file, mut solution) in declared_solutions {
+        solution.body = latex::rewrite(&solution.body, &mut register_image)
+            .map_err(|error| format!("{file} · {error}"))?;
+        solutions.push(
+            solution
+                .validated()
+                .map_err(|error| format!("{file} · {error}"))?,
+        );
+    }
     if files.images.len() != named.len() {
         return Err("unreferenced_image".into());
     }
-    NewQuestion {
+    let question = NewQuestion {
         category: metadata.category,
         source: source.to_owned(),
         original_number: Some(number),
         stem,
-        answer,
+        answer: String::new(),
         notes: metadata.notes,
         tags: metadata.tags.join(","),
     }
     .validated()
-    .map_err(str::to_owned)
+    .map_err(str::to_owned)?;
+    Ok(DraftQuestion {
+        question,
+        solutions,
+    })
+}
+
+fn read_solutions(
+    input: &mut (impl Read + Seek),
+    mut files: HashMap<String, FileRange>,
+    manifest: Vec<SolutionMetadata>,
+) -> Result<Vec<(String, NewSolution)>, String> {
+    if manifest.len() > MAX_SOLUTIONS {
+        return Err("too_many_solutions".into());
+    }
+    let mut solutions = Vec::with_capacity(manifest.len());
+    let mut filenames = BTreeSet::new();
+    let mut preferred = false;
+    for item in manifest {
+        if !solution_filename(&item.file) {
+            return Err(format!("invalid_solution_filename {}", item.file));
+        }
+        if !filenames.insert(item.file.clone()) {
+            return Err(format!("duplicate_solution_file {}", item.file));
+        }
+        if item.make_default && std::mem::replace(&mut preferred, true) {
+            return Err("multiple_default_solutions".into());
+        }
+        let range = files
+            .remove(&item.file)
+            .ok_or_else(|| format!("missing_solution_file {}", item.file))?;
+        let body = text(input, Some(range))
+            .ok_or_else(|| format!("invalid_solution_tex {}", item.file))?;
+        solutions.push((
+            item.file,
+            NewSolution {
+                title: item.title,
+                body,
+                make_default: item.make_default,
+            },
+        ));
+    }
+    if let Some(unlisted) = files.keys().min() {
+        return Err(format!("unlisted_solution_file {unlisted}"));
+    }
+    if !preferred && let Some((_, first)) = solutions.first_mut() {
+        first.make_default = true;
+    }
+    Ok(solutions)
+}
+
+fn split_legacy(tex: &str) -> Result<(&str, Option<&str>), &'static str> {
+    let mut offset = 0;
+    let mut marker = None;
+    for line in tex.split_inclusive('\n') {
+        if line.trim() == ANSWER_MARKER && marker.replace((offset, offset + line.len())).is_some() {
+            return Err("duplicate_answer_marker");
+        }
+        offset += line.len();
+    }
+    Ok(match marker {
+        Some((start, end)) => (&tex[..start], Some(&tex[end..])),
+        None => (tex, None),
+    })
+}
+
+fn solution_filename(name: &str) -> bool {
+    name.len() <= 100
+        && name.ends_with(".tex")
+        && name.as_bytes()[0].is_ascii_alphanumeric()
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
 }
 
 fn text(input: &mut (impl Read + Seek), range: Option<FileRange>) -> Option<String> {
@@ -297,16 +408,98 @@ mod tests {
             &crate::images::test_png(),
         );
         let parsed = parse(std::io::Cursor::new(input)).unwrap();
-        assert_eq!(parsed.questions[0].original_number, Some(2));
-        assert_eq!(parsed.questions[1].original_number, Some(10));
-        assert_eq!(parsed.questions[0].answer, "答 $2$。");
+        assert_eq!(parsed.questions[0].question.original_number, Some(2));
+        assert_eq!(parsed.questions[1].question.original_number, Some(10));
+        assert_eq!(parsed.questions[0].solutions[0].body, "答 $2$。");
+        assert!(parsed.questions[1].solutions.is_empty());
         let saved = parsed.images.keys().next().unwrap();
         assert!(
             parsed.questions[0]
+                .question
                 .stem
                 .contains(&format!("images/{saved}"))
         );
         assert_eq!(parsed.images.len(), 1);
+    }
+
+    fn solution_fixture(manifest: &str, stem: &str) -> Vec<u8> {
+        let mut input = Vec::new();
+        let prefix = "练习/1/";
+        for (name, data) in [
+            ("question.tex", stem.as_bytes()),
+            ("metadata.md", format!("\x60\x60\x60json\n{{\"category\":\"数学\",\"solutions\":{manifest}}}\n\x60\x60\x60").as_bytes()),
+            ("solutions/alternate.tex", r"另一解。\includegraphics{images/a.png}".as_bytes()),
+            ("solutions/reference.tex", "参考解法 $x=2$。".as_bytes()),
+        ] {
+            add(&mut input, &format!("{prefix}{name}"), data);
+        }
+        add(
+            &mut input,
+            &format!("{prefix}images/a.png"),
+            &crate::images::test_png(),
+        );
+        input
+    }
+
+    #[test]
+    fn keeps_independent_solutions_in_manifest_order_with_answer_only_images() {
+        let manifest = r#"[
+            {"file":"alternate.tex","title":"另一解"},
+            {"file":"reference.tex","title":"参考解法","make_default":true}
+        ]"#;
+        let draft = parse(std::io::Cursor::new(solution_fixture(manifest, "题干。"))).unwrap();
+        let item = &draft.questions[0];
+        assert_eq!(item.question.stem, "题干。");
+        assert!(item.question.answer.is_empty());
+        assert_eq!(item.solutions.len(), 2);
+        assert_eq!(item.solutions[0].title, "另一解");
+        assert!(!item.solutions[0].make_default);
+        assert!(item.solutions[1].make_default);
+        let saved = draft.images.keys().next().unwrap();
+        assert!(item.solutions[0].body.contains(&format!("images/{saved}")));
+
+        let without_default = manifest.replace(",\"make_default\":true", "");
+        let draft = parse(std::io::Cursor::new(solution_fixture(
+            &without_default,
+            "题干。",
+        )))
+        .unwrap();
+        assert!(draft.questions[0].solutions[0].make_default);
+    }
+
+    #[test]
+    fn rejects_mixed_formats_and_inconsistent_solution_manifests() {
+        let both =
+            r#"[{"file":"alternate.tex","title":"甲"},{"file":"reference.tex","title":"乙"}]"#;
+        let multiple_default =
+            both.replace(".tex\",\"title\"", ".tex\",\"make_default\":true,\"title\"");
+        for (manifest, stem, expected) in [
+            (
+                both,
+                "题干。\n% SHITPOOL-ANSWER\n旧答案",
+                "mixed_solution_formats",
+            ),
+            (
+                multiple_default.as_str(),
+                "题干。",
+                "multiple_default_solutions",
+            ),
+            (
+                r#"[{"file":"reference.tex","title":"乙"}]"#,
+                "题干。",
+                "unlisted_solution_file alternate.tex",
+            ),
+            (
+                r#"[{"file":"missing.tex","title":"缺失"}]"#,
+                "题干。",
+                "missing_solution_file missing.tex",
+            ),
+        ] {
+            let error = parse(std::io::Cursor::new(solution_fixture(manifest, stem)))
+                .err()
+                .unwrap();
+            assert!(error.ends_with(expected), "{error}");
+        }
     }
 
     #[test]

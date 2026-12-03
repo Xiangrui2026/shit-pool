@@ -25,13 +25,15 @@ export interface SubmissionStatus {
 }
 
 export interface SubmissionQuestion {
-  category: string;
-  source: string;
-  original_number: number;
-  tags: string;
-  notes: string;
-  stem: string;
-  answer: string;
+  question: {
+    category: string;
+    source: string;
+    original_number: number;
+    tags: string;
+    notes: string;
+    stem: string;
+  };
+  solutions: { title: string; body: string; make_default: boolean }[];
 }
 
 @Injectable({ providedIn: 'root' })

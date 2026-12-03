@@ -62,7 +62,7 @@ def read_archive():
             if status != 0:
                 raise ValueError("invalid_archive")
             count += 1
-            if count > 1400:
+            if count > 2400:
                 raise ValueError("too_many_archive_entries")
             kind = filetype(entry)
             if hardlink(entry) or encrypted(entry) > 0 or kind not in (stat.S_IFDIR, stat.S_IFREG):
