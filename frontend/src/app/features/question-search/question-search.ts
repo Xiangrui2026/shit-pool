@@ -1,23 +1,37 @@
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
-import { QueryFilters, Question, QuestionsApi, defaultQuestionFilters } from '../../core/api/questions-api';
+import { QueryFilters, Question, QuestionsApi } from '../../core/api/questions-api';
+import { positiveRouteNumber } from '../../core/routing/route-number';
 import { LatexContent } from '../../shared/latex/latex-content';
 import { QuestionRating } from '../../shared/question-rating/question-rating';
 import { FavoritePicker } from '../favorites/favorite-picker';
-import { QuestionDetail } from './question-detail';
 import { QuestionFilters } from './question-filters';
 
 type ResultState = 'loading' | 'ready' | 'error';
 
 @Component({
   selector: 'app-question-search',
-  imports: [QuestionFilters, LatexContent, QuestionDetail, QuestionRating, FavoritePicker],
+  imports: [QuestionFilters, LatexContent, RouterLink, QuestionRating, FavoritePicker],
   templateUrl: './question-search.html',
   styleUrl: './question-search.css',
 })
 export class QuestionSearch {
   private readonly api = inject(QuestionsApi);
-  protected readonly filters = signal(defaultQuestionFilters());
+  private readonly lifetime = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute);
+  protected readonly router = inject(Router);
+  private readonly params = toSignal(this.route.queryParamMap, { requireSync: true });
+  protected readonly filters = computed<QueryFilters>(() => {
+    const params = this.params();
+    return {
+      keyword: (params.get('q') ?? '').trim().slice(0, 120),
+      category: positiveRouteNumber(params.get('category_id')),
+      tags: [...new Set((params.get('tags') ?? '').split(',').map((tag) => tag.trim()).filter(Boolean))],
+      tagMatch: params.get('tag_match') === 'all' ? 'all' : 'any',
+    };
+  });
   protected readonly items = signal<Question[]>([]);
   protected readonly resultState = signal<ResultState>('loading');
   protected readonly page = signal(1);
@@ -33,12 +47,22 @@ export class QuestionSearch {
   private requestId = 0;
 
   constructor() {
-    void this.runSearch();
+    effect(() => { void this.runSearch(positiveRouteNumber(this.params().get('page')) ?? 1); });
   }
 
   protected apply(filters: QueryFilters): void {
-    this.filters.set(filters);
-    void this.runSearch();
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        q: filters.keyword || null,
+        category_id: filters.category,
+        tags: filters.tags.join(',') || null,
+        tag_match: filters.tagMatch === 'all' ? 'all' : null,
+        page: null,
+      },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   protected goToPage(page: number): void {
@@ -46,8 +70,9 @@ export class QuestionSearch {
 
     const heading = this.resultsHeading().nativeElement;
     heading.focus({ preventScroll: true });
-    heading.scrollIntoView({ block: 'start', behavior: 'instant' });
-    void this.runSearch(page);
+    void this.setPage(page).then((navigated) => {
+      if (navigated && !this.lifetime.destroyed) heading.scrollIntoView({ block: 'start', behavior: 'instant' });
+    });
   }
 
   protected async runSearch(page = 1): Promise<void> {
@@ -57,11 +82,11 @@ export class QuestionSearch {
     this.items.set([]);
     try {
       const result = await this.api.search(this.filters(), page);
-      if (id !== this.requestId) return;
+      if (id !== this.requestId || this.lifetime.destroyed) return;
 
       const lastPage = Math.max(1, Math.ceil(result.total / result.page_size));
       if (result.page > lastPage) {
-        await this.runSearch(lastPage);
+        await this.setPage(lastPage);
         return;
       }
 
@@ -73,5 +98,14 @@ export class QuestionSearch {
     } catch {
       if (id === this.requestId) this.resultState.set('error');
     }
+  }
+
+  private setPage(page: number): Promise<boolean> {
+    return this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { page: page === 1 ? null : page },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 }

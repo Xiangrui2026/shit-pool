@@ -59,11 +59,10 @@
             </ul>
           }
           <footer class="question-actions">
-            <button class="question-link" type="button" aria-haspopup="dialog"
-              [attr.aria-label]="'查看题目 ' + item.id + ' 详情，来源：' + item.source"
-              (click)="detail.open(item)">
+            <a class="question-link" [routerLink]="['/questions', item.id]" [state]="{ questionFrom: router.url }"
+              [attr.aria-label]="'查看题目 ' + item.id + ' 详情，来源：' + item.source">
               查看详情 <svg aria-hidden="true"><use href="icons.svg#arrow" /></svg>
-            </button>
+            </a>
             <div class="question-card-tools">
               <app-question-rating [questionId]="item.id" [score]="item.score" />
               <app-favorite-picker [questionId]="item.id" />
@@ -84,4 +83,3 @@
       }
     </section>
 </app-question-filters>
-<app-question-detail #detail />

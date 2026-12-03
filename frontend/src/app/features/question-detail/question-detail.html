@@ -1,0 +1,68 @@
+<article class="question-page">
+  <a class="back-link" [routerLink]="back().url">← {{ back().label }}</a>
+  <header class="heading">
+    <div>
+      <h1>题目详情 @if (questionId(); as id) { <span>#{{ id }}</span> }</h1>
+      @if (question(); as item) {
+        <p class="source">{{ item.source }} @if (item.original_number != null) { · 第 {{ item.original_number }} 题 }</p>
+      }
+    </div>
+    @if (question(); as item) {
+      <div class="tools">
+        @if (canEdit()) {
+          <a class="action" routerLink="/admin/questions" [queryParams]="{ question: item.id }">编辑题目</a>
+        }
+        <button class="action download" type="button" [disabled]="exporting()" (click)="download(item.id)">
+          <svg aria-hidden="true"><use href="icons.svg#download" /></svg>
+          {{ exporting() ? '正在打包…' : '下载 TeX ZIP' }}
+        </button>
+      </div>
+    }
+  </header>
+
+  @if (question(); as item) {
+    <div class="tags" aria-label="分类和标签">
+      <span class="category">{{ item.category }}</span>
+      @for (tag of item.tags ? item.tags.split(',') : []; track $index) { <span>{{ tag }}</span> }
+    </div>
+    <div class="actions" aria-label="题目操作">
+      <a class="action" routerLink="/forum" [queryParams]="{ question: item.id }">相关讨论</a>
+      <app-draft-picker [questionIds]="[item.id]" />
+      <app-favorite-picker [questionId]="item.id" />
+      <app-question-rating [questionId]="item.id" [score]="item.score" />
+    </div>
+    @if (exportError()) { <p class="error" role="alert">{{ exportError() }}</p> }
+
+    <section class="content" aria-labelledby="question-stem-title">
+      <h2 id="question-stem-title">题干</h2>
+      <app-latex-content [source]="item.stem" />
+    </section>
+
+    <section class="content" aria-labelledby="question-answer-title">
+      <h2 id="question-answer-title">解答 @if (solutions().length > 1) { <small>{{ solutions().length }} 种</small> }</h2>
+      @for (solution of solutions(); track solution.id) {
+        <div class="solution">
+          <h3>{{ solution.title }} @if (solution.is_default && solutions().length > 1) { <span>默认</span> }</h3>
+          <app-latex-content [source]="solution.body" />
+        </div>
+      } @empty { <p class="muted">暂未录入解答。</p> }
+    </section>
+
+    @if (item.notes) {
+      <section class="content" aria-labelledby="question-notes-title">
+        <h2 id="question-notes-title">备注</h2>
+        <p class="notes">{{ item.notes }}</p>
+      </section>
+    }
+  } @else {
+    <div class="content">
+      @switch (status()) {
+        @case ('missing') { <p role="status" class="muted">题目不存在或已下架。</p> }
+        @case ('error') {
+          <p class="error" role="alert">暂时无法读取题目。 <button class="action" type="button" (click)="load()">重试</button></p>
+        }
+        @default { <p role="status" class="muted">正在读取题目…</p> }
+      }
+    </div>
+  }
+</article>

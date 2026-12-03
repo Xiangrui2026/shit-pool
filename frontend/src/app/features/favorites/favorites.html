@@ -63,7 +63,7 @@
                 }
                 <div class="tools">
                   @if (item.stem !== null) {
-                    <button type="button" (click)="detail.open(item.id)">查看详情</button>
+                    <a class="detail-link" [routerLink]="['/questions', item.id]" [state]="{ questionFrom: router.url }">查看详情</a>
                     <app-draft-picker [questionIds]="[item.id]" />
                   }
                   <button class="danger" type="button" [disabled]="busy()" (click)="uncollect(selected.id, item.id)">移出收藏夹</button>
@@ -85,5 +85,3 @@
     </div>
   }
 }
-
-<app-question-detail #detail />

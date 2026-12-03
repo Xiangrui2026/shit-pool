@@ -21,7 +21,9 @@
 h2 { margin: 0 0 5px; overflow-wrap: anywhere; font-size: 20px; }
 ul { margin: 0; padding: 0; list-style: none; }
 .folders ul { display: grid; gap: 3px; margin-top: 8px; }
-button, input, .primary { min-height: 42px; padding: 7px 10px; border: 1px solid #dfd7ec; border-radius: 8px; background: white; color: #4f3a78; font: inherit; font-size: 13px; }
+button, input, .primary, .detail-link { min-height: 42px; padding: 7px 10px; border: 1px solid #dfd7ec; border-radius: 8px; background: white; color: #4f3a78; font: inherit; font-size: 13px; }
+.detail-link { display: inline-flex; align-items: center; }
+.detail-link:hover { background: #f6f0ff; }
 button, a.primary, summary { cursor: pointer; }
 button:hover:not(:disabled) { background: #f6f0ff; }
 button:disabled { opacity: .6; cursor: default; }

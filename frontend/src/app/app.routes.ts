@@ -15,6 +15,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/question-search/question-search').then((module) => module.QuestionSearch),
   },
   {
+    path: 'questions/:id',
+    title: '题目详情 · SHIT-Pool 石库',
+    loadComponent: () => import('./features/question-detail/question-detail').then((module) => module.QuestionDetail),
+  },
+  {
     path: 'papers',
     title: '套题 · SHIT-Pool 石库',
     loadComponent: () => import('./features/papers/paper-browser').then((module) => module.PaperBrowser),

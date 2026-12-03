@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 
 import { Category, QueryFilters, QuestionsApi, Tag, defaultQuestionFilters } from '../../core/api/questions-api';
 import { CategorySidebar } from './category-sidebar';
@@ -22,7 +22,8 @@ export class QuestionFilters {
   protected readonly tags = signal<Tag[]>([]);
   protected readonly categoryState = signal<State>('loading');
   protected readonly tagState = signal<State>('loading');
-  protected readonly draft = signal('');
+  private readonly keyword = computed(() => this.filters().keyword);
+  protected readonly draft = linkedSignal(this.keyword);
   readonly categoryLabel = computed(() =>
     this.categories().find(({ id }) => id === this.filters().category)?.name ?? '全部分类',
   );

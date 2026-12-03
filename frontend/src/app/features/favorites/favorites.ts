@@ -1,17 +1,17 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { FavoriteFolder, FavoritesApi, SavedQuestion } from '../../core/api/favorites-api';
 import { SiteAuth } from '../../core/api/site-auth';
+import { positiveRouteNumber } from '../../core/routing/route-number';
 import { LatexContent } from '../../shared/latex/latex-content';
 import { DraftPicker } from '../compose/draft-picker';
-import { QuestionDetail } from '../question-search/question-detail';
 import { folderTree } from './folder-tree';
 
 @Component({
   selector: 'app-favorites',
-  imports: [RouterLink, LatexContent, QuestionDetail, DraftPicker],
+  imports: [RouterLink, LatexContent, DraftPicker],
   templateUrl: './favorites.html',
   styleUrl: './favorites.css',
 })
@@ -19,6 +19,8 @@ export class Favorites {
   protected readonly auth = inject(SiteAuth);
   private readonly api = inject(FavoritesApi);
   private readonly lifecycle = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute);
+  protected readonly router = inject(Router);
   private readonly folders = signal<FavoriteFolder[]>([]);
   protected readonly tree = computed(() => folderTree(this.folders()));
   private readonly selected = signal<number | null>(null);
@@ -52,9 +54,11 @@ export class Favorites {
       const folders = await this.api.folders();
       if (!this.active()) return;
       this.folders.set(folders);
-      const id = preferred ?? this.selected();
+      const params = this.route.snapshot.queryParamMap;
+      const id = preferred ?? this.selected() ?? positiveRouteNumber(params.get('folder'));
       const next = folders.find((folder) => folder.id === id) ?? folders[0];
-      if (next) await this.select(next.id);
+      const page = preferred === undefined && next?.id === id ? positiveRouteNumber(params.get('page')) ?? 1 : 1;
+      if (next) await this.select(next.id, page);
     } catch (error) {
       this.failed(error);
     }
@@ -72,9 +76,19 @@ export class Favorites {
     try {
       const result = await this.api.questions(folder, page);
       if (request !== this.questionRequest || !this.active()) return;
+      if (page > 1 && !result.items.length) {
+        await this.select(folder);
+        return;
+      }
       this.items.set(result.items);
       this.page.set(page);
       this.hasNext.set(result.has_next);
+      await this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { folder, page: page === 1 ? null : page },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
     } catch (error) {
       if (request === this.questionRequest) this.failed(error);
     } finally {

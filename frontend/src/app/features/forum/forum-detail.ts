@@ -8,16 +8,15 @@ import { ForumApi, ForumPost, ForumReply, forumError, forumId } from '../../core
 import { SiteAuth } from '../../core/api/site-auth';
 import { MarkdownContent } from '../../shared/markdown/markdown-content';
 import { UserAvatar } from '../../shared/user-avatar/user-avatar';
-import { QuestionDetail } from '../question-search/question-detail';
 
 @Component({
-  imports: [DatePipe, RouterLink, MarkdownContent, QuestionDetail, UserAvatar],
+  imports: [DatePipe, RouterLink, MarkdownContent, UserAvatar],
   templateUrl: './forum-detail.html',
   styleUrls: ['./forum.css', './forum-detail.css'],
 })
 export class ForumDetail {
   private readonly api = inject(ForumApi);
-  private readonly router = inject(Router);
+  protected readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly lifetime = inject(DestroyRef);
   private readonly params = toSignal(this.route.paramMap, { requireSync: true });

@@ -68,9 +68,10 @@
               </div>
               <app-latex-content [source]="question.stem" />
               <footer class="question-actions">
-                <button class="details" type="button" aria-haspopup="dialog" [attr.aria-label]="'查看题目 ' + question.id + ' 详情'" (click)="detail.open(question)">
+                <a class="details" [routerLink]="['/questions', question.id]" [state]="{ questionFrom: router.url }"
+                  [attr.aria-label]="'查看题目 ' + question.id + ' 详情'">
                   查看详情 <svg aria-hidden="true"><use href="icons.svg#arrow" /></svg>
-                </button>
+                </a>
                 <div class="question-card-tools">
                   <app-question-rating [questionId]="question.id" [score]="question.score" />
                   <app-favorite-picker [questionId]="question.id" />
@@ -95,5 +96,3 @@
     }
   </section>
 </div>
-
-<app-question-detail #detail />

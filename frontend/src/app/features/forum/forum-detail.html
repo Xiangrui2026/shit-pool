@@ -22,10 +22,10 @@
             @for (question of item.questions; track question.id) {
               <li>
                 @if (question.source) {
-                  <button type="button" class="question-link" (click)="detail.open(question.id)">
+                  <a class="question-link forum-link" [routerLink]="['/questions', question.id]" [state]="{ questionFrom: router.url }">
                     #{{ question.id }} · {{ question.source }}
                     @if (question.original_number) { · 第 {{ question.original_number }} 题 }
-                  </button>
+                  </a>
                 } @else { <span class="forum-muted">#{{ question.id }} · 题目已下架</span> }
               </li>
             }
@@ -75,4 +75,3 @@
     </section>
   } @else { <p class="forum-error" role="alert">{{ error() }}</p> }
 </div>
-<app-question-detail #detail />

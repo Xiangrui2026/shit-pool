@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, combineLatest, distinctUntilChanged, map, of, startWith, Subject, switchMap } from 'rxjs';
 
@@ -9,7 +9,6 @@ import { LatexContent } from '../../shared/latex/latex-content';
 import { QuestionRating } from '../../shared/question-rating/question-rating';
 import { DraftPicker } from '../compose/draft-picker';
 import { FavoritePicker } from '../favorites/favorite-picker';
-import { QuestionDetail } from '../question-search/question-detail';
 
 type LoadState<T> =
   | { status: 'loading' }
@@ -18,12 +17,13 @@ type LoadState<T> =
 
 @Component({
   selector: 'app-paper-browser',
-  imports: [RouterLink, LatexContent, QuestionDetail, QuestionRating, FavoritePicker, DraftPicker],
+  imports: [RouterLink, LatexContent, QuestionRating, FavoritePicker, DraftPicker],
   templateUrl: './paper-browser.html',
   styleUrl: './paper-browser.css',
 })
 export class PaperBrowser {
   private readonly api = inject(QuestionsApi);
+  protected readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly reloadPapers = new Subject<void>();
   private readonly reloadQuestions = new Subject<void>();
