@@ -15,7 +15,23 @@
       <label for="submission-archive">选择压缩包 <span>ZIP、7z、RAR · 16 MiB 以内</span></label>
       <input #archive id="submission-archive" type="file" accept=".zip,.7z,.rar" [disabled]="uploading()" (change)="select(archive.files?.item(0) ?? null)" />
       @if (uploadError()) { <p class="error" role="alert">{{ uploadError() }}</p> }
-      <button class="primary" type="submit" [disabled]="!chosen() || uploading() || checking()">{{ uploading() ? '正在上传…' : '提交压缩包' }}</button>
+      <div class="submit-action">
+        <button class="primary" type="submit" [disabled]="!chosen() || uploading() || checking()">{{ uploading() ? '正在上传…' : '提交压缩包' }}</button>
+        @for (throwId of [throwSequence()]; track throwId) {
+          <svg class="catapult" [class.is-launching]="throwId > 0" viewBox="0 0 104 44" aria-hidden="true" focusable="false">
+            <path class="catapult-ground" d="M4 40h42m26 0h26" />
+            <path class="catapult-trajectory" d="M42 12Q65-7 88 35" />
+            <path class="catapult-frame" d="M5 34h37v4H5zM14 34l8-15h3l8 15H14Z" />
+            <g class="catapult-arm">
+              <path class="catapult-beam" d="m8 13 25 24" />
+              <path class="catapult-frame" d="M3 11h11l-2 6H5Z" />
+            </g>
+            <circle cx="23" cy="28" r="2.25" class="catapult-pin" />
+            <path class="catapult-stone" d="m4 8 4-3 5 2 1 5-4 2-5-2Z" />
+            <path class="catapult-impact" d="m79 31 3 4m6-8v5m7-1-3 4M76 37l4 1m20-1-4 1" />
+          </svg>
+        }
+      </div>
     </form>
   </section>
   <section class="submit-panel mail-panel" aria-labelledby="email-title">

@@ -16,7 +16,49 @@ input { min-width: 0; width: 100%; }
 input::file-selector-button { margin-right: 8px; padding: 5px 8px; border: 0; border-radius: 5px; background: #ede7fa; color: #51368b; cursor: pointer; }
 button, .mail-action { font-weight: 650; cursor: pointer; }
 button:disabled { opacity: .54; cursor: default; }
-.primary { justify-self: start; border-color: #6243a1; background: #6243a1; color: #fff; }
+.submit-action { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.primary { flex: 0 0 auto; min-width: 7.6rem; border-color: #6243a1; background: #6243a1; color: #fff; }
+.catapult { flex: 0 1 140px; min-width: 0; height: 44px; pointer-events: none; }
+.catapult-ground, .catapult-trajectory, .catapult-beam, .catapult-impact { fill: none; stroke-linecap: round; }
+.catapult-ground { stroke: #ded5f1; stroke-width: 1.25; }
+.catapult-frame { fill: #dccbf5; stroke: #6848a5; stroke-width: 1.35; stroke-linejoin: round; }
+.catapult-beam { stroke: #6848a5; stroke-width: 2.8; }
+.catapult-pin { fill: #6848a5; }
+.catapult-stone { fill: #8b69c1; stroke: #563687; stroke-width: 1.2; stroke-linejoin: round; }
+.catapult-trajectory { stroke: #bba2e6; stroke-width: 1.35; stroke-dasharray: 2 4; opacity: 0; }
+.catapult-impact { stroke: #8b69c1; stroke-width: 1.5; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .is-launching .catapult-arm { transform-origin: 23px 28px; animation: catapult-swing 980ms both; }
+  .is-launching .catapult-stone { transform-origin: 8px 10px; animation: catapult-throw 980ms both; }
+  .is-launching .catapult-trajectory { animation: catapult-trail 980ms both; }
+  .is-launching .catapult-impact { animation: catapult-impact 980ms both; }
+}
+@keyframes catapult-swing {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-22deg); animation-timing-function: cubic-bezier(.65, 0, .8, .3); }
+  43% { transform: rotate(80deg); }
+  59% { transform: rotate(64deg); }
+  80% { transform: rotate(7deg); }
+  91% { transform: rotate(-4deg); }
+}
+@keyframes catapult-throw {
+  0% { opacity: 1; transform: translate(0, 0); }
+  25% { transform: translate(-6px, 7px) rotate(-22deg); animation-timing-function: cubic-bezier(.65, 0, .8, .3); }
+  43% { transform: translate(30px, 0) rotate(80deg); }
+  57% { transform: translate(53px, -7px) rotate(132deg); }
+  76% { opacity: 1; transform: translate(80px, 26px) rotate(230deg); }
+  83%, 93% { opacity: 0; transform: translate(80px, 26px) rotate(230deg); }
+  94% { opacity: 0; transform: translate(0, 0); }
+  100% { opacity: 1; transform: translate(0, 0); }
+}
+@keyframes catapult-trail {
+  0%, 40%, 100% { opacity: 0; }
+  63% { opacity: .9; }
+}
+@keyframes catapult-impact {
+  0%, 75%, 100% { opacity: 0; }
+  82% { opacity: 1; }
+}
 .email { display: block; overflow-wrap: anywhere; color: #51368b; font-size: 1.15rem; font-weight: 700; margin: 18px 0 12px; }
 .mail-action { display: inline-flex; align-items: center; }
 .receipt-panel { margin-top: 16px; }

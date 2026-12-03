@@ -18,6 +18,7 @@ export class Submissions {
   private timer?: ReturnType<typeof setTimeout>;
   protected readonly labels = submissionLabels;
   protected readonly chosen = signal<File | null>(null);
+  protected readonly throwSequence = signal(0);
   protected readonly uploading = signal(false);
   protected readonly checking = signal(false);
   protected readonly receipt = signal('');
@@ -48,6 +49,7 @@ export class Submissions {
     const file = this.chosen();
     if (!file || this.uploading() || this.checking()) return;
     this.uploading.set(true);
+    this.throwSequence.update((sequence) => sequence + 1);
     this.uploadError.set('');
     clearTimeout(this.timer);
     try {
