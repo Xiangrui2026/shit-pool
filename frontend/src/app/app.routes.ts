@@ -72,14 +72,15 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'questions' },
       { path: 'questions', loadComponent: () => import('./features/admin/questions-admin').then((module) => module.QuestionsAdmin) },
       { path: 'contributions', title: '贡献解答 · SHIT-Pool 石库', loadComponent: () => import('./features/admin/contributions-admin').then((module) => module.ContributionsAdmin) },
+      { path: 'submissions', title: '投稿审核 · SHIT-Pool 石库', loadComponent: () => import('./features/admin/submissions-admin').then((module) => module.SubmissionsAdmin) },
       { path: 'boards', loadComponent: () => import('./features/admin/forum-boards-admin').then((module) => module.ForumBoardsAdmin) },
       { path: 'posts', loadComponent: () => import('./features/admin/forum-posts-admin').then((module) => module.ForumPostsAdmin) },
     ],
   },
   {
-    path: 'feedback',
-    title: '反馈问题 · SHIT-Pool 石库',
-    loadComponent: () => import('./features/site-info/feedback').then((module) => module.Feedback),
+    path: 'submit',
+    title: '投石 · SHIT-Pool 石库',
+    loadComponent: () => import('./features/submissions/submissions').then((module) => module.Submissions),
   },
   {
     path: 'about',

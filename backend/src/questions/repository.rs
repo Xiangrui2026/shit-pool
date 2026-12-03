@@ -1,4 +1,4 @@
-use sqlx::{PgExecutor, PgPool, types::Json};
+use sqlx::{PgExecutor, PgPool, Postgres, Transaction, types::Json};
 
 use super::{
     Category, NewQuestion, Paper, Question, QuestionDetail, QuestionPatch, SelectedQuestion, Tag,
@@ -180,6 +180,15 @@ pub(crate) async fn soft_delete(pool: &PgPool, id: i32) -> Result<bool, sqlx::Er
 
 pub(crate) async fn insert(pool: &PgPool, question: NewQuestion) -> Result<i32, sqlx::Error> {
     let mut transaction = pool.begin().await?;
+    let id = insert_in(&mut transaction, question).await?;
+    transaction.commit().await?;
+    Ok(id)
+}
+
+pub(crate) async fn insert_in(
+    transaction: &mut Transaction<'_, Postgres>,
+    question: NewQuestion,
+) -> Result<i32, sqlx::Error> {
     let id = sqlx::query_scalar(
         "WITH category AS (
              INSERT INTO categories (name) VALUES ($1)
@@ -196,11 +205,10 @@ pub(crate) async fn insert(pool: &PgPool, question: NewQuestion) -> Result<i32, 
     .bind(question.notes)
     .bind(question.tags)
     .bind(question.original_number)
-    .fetch_one(&mut *transaction)
+    .fetch_one(&mut **transaction)
     .await?;
     if !question.answer.is_empty() {
-        solutions::write_legacy_answer(&mut transaction, id, question.answer).await?;
+        solutions::write_legacy_answer(transaction, id, question.answer).await?;
     }
-    transaction.commit().await?;
     Ok(id)
 }

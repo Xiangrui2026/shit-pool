@@ -1,0 +1,82 @@
+<header class="forum-header">
+  <h2>投稿审核</h2>
+  <div class="forum-actions">
+    <button type="button" [attr.aria-pressed]="!all()" [disabled]="loading() || !!inspecting() || busy()" (click)="changeView(false)">待审核</button>
+    <button type="button" [attr.aria-pressed]="all()" [disabled]="loading() || !!inspecting() || busy()" (click)="changeView(true)">全部</button>
+    <button type="button" [disabled]="loading() || !!inspecting() || busy()" (click)="load()">刷新</button>
+  </div>
+</header>
+<section class="forum-panel admin-panel" aria-label="压缩包投稿">
+  @if (notice()) { <p role="status">{{ notice() }}</p> }
+  @if (error()) { <p class="forum-error admin-error" role="alert">{{ error() }}</p> }
+  @if (loading()) {
+    <p class="forum-muted" role="status">正在读取投稿…</p>
+  } @else {
+    @for (row of items(); track row.id) {
+      <article class="moderation-row">
+        <div class="admin-row">
+          <div class="row-content">
+            <h3>{{ labels[row.status] }} @if (row.question_count) { <span>· {{ row.question_count }} 道题</span> }</h3>
+            <p class="forum-muted">{{ row.created_at_ms | date:'yyyy-MM-dd HH:mm' }} · <code>{{ row.id }}</code></p>
+            @if (row.error) { <p class="forum-error"><code>{{ row.error }}</code></p> }
+            @if (row.published_ids.length) {
+              <div class="review-links">
+                @for (id of row.published_ids; track id) {
+                  <a [routerLink]="['/questions', id]">#{{ id }}</a>
+                }
+              </div>
+            }
+          </div>
+          @if (row.status === 'review') {
+            <div class="forum-actions">
+              <button type="button" [attr.aria-expanded]="draft()?.id === row.id" [disabled]="!!inspecting() || busy()" (click)="inspect(row.id)">
+                {{ inspecting() === row.id ? '读取中…' : draft()?.id === row.id ? '收起' : '审核这批题目' }}
+              </button>
+            </div>
+          }
+        </div>
+        @if (draft(); as batch) {
+          @if (batch.id === row.id) {
+            <div class="detail-preview">
+              <label class="review-selector">预览题目
+                <select #questionPicker [value]="active()" (change)="active.set(+questionPicker.value)">
+                  @for (item of batch.questions; track $index) {
+                    <option [value]="$index">{{ item.source }} · 第 {{ item.original_number }} 题</option>
+                  }
+                </select>
+              </label>
+              @if (question(); as item) {
+                <dl>
+                  <dt>分类</dt><dd>{{ item.category }}</dd>
+                  @if (item.tags) { <dt>标签</dt><dd>{{ item.tags }}</dd> }
+                  @if (item.notes) { <dt>备注</dt><dd>{{ item.notes }}</dd> }
+                </dl>
+                <section class="review-content"><h4>题干</h4>
+                  <app-latex-content [source]="item.stem" [imageBase]="api.imageBase(batch.id)" />
+                </section>
+                @if (item.answer) {
+                  <section class="review-content"><h4>解答</h4>
+                    <app-latex-content [source]="item.answer" [imageBase]="api.imageBase(batch.id)" />
+                  </section>
+                }
+              }
+              <div class="forum-actions review-actions">
+                <button type="button" class="reject-action" [disabled]="busy()" (click)="moderate(row.id, 'reject')">退回整包</button>
+                <button type="button" class="publish-action" [disabled]="busy()" (click)="moderate(row.id, 'publish')">发布 {{ row.question_count }} 道题</button>
+              </div>
+            </div>
+          }
+        }
+      </article>
+    } @empty {
+      @if (!error()) { <p class="forum-muted">{{ all() ? '暂无投稿。' : '暂无待审核投稿。' }}</p> }
+    }
+    @if (page() > 1 || hasNext()) {
+      <nav class="forum-pagination" aria-label="投稿分页">
+        <button type="button" [disabled]="page() === 1 || !!inspecting() || busy()" (click)="load(page() - 1)">上一页</button>
+        <span>第 {{ page() }} 页</span>
+        <button type="button" [disabled]="!hasNext() || !!inspecting() || busy()" (click)="load(page() + 1)">下一页</button>
+      </nav>
+    }
+  }
+</section>

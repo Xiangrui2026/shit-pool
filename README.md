@@ -86,7 +86,6 @@ docker compose --env-file .env.production -f compose.prod.yaml up -d --wait
 
 检查首页和 `/api/health`，确认返回 `database: "connected"`，再从网页送排一份带图的短卷。Caddy 在域名解析正确且公网 TCP 80/443 可访问时自动签发并续签 HTTPS 证书。生产配置默认开启在线 PDF 排版。Compose 验证 XeLaTeX 镜像已加载后启动单个 worker。TeX 容器按任务启动，正常部署时 `renderer` 初始化服务显示退出码 `0`，不需要常驻。只有 Caddy 发布端口。数据库、题图、PDF 和 HTTPS 证书使用独立持久卷。
 
-启用网站反馈邮件时，在 VPS 的 `.env.production` 中设置 `SHIT_POOL_SMTP_HOST`、`SHIT_POOL_SMTP_USER`、`SHIT_POOL_SMTP_PASSWORD` 和 `SHIT_POOL_FEEDBACK_TO`。SMTP 使用 TLS，`SHIT_POOL_SMTP_PORT` 默认为 `465`。重建 API 容器后，新配置生效。
 
 若使用自动部署，在首次启动项目之前将 `.env.production` 放在 `/opt/shit-pool/`，并删除其中的 `IMAGE_TAG` 行。部署脚本会用生产镜像标签选定版本。部署目录、配置和脚本应由 root 持有。已经手动启动的实例应沿用其 Compose 项目名和卷，确认迁移方案后再启用自动部署。全新 VPS 可以直接启用定时器。
 
@@ -179,7 +178,13 @@ API 与执行器使用同一数据库、配图目录和 `SHIT_POOL_RENDER_DIR`�
 
 录入套题时，同一试卷的 `source` 填相同的试卷名，题号另填正整数 `original_number`，例如 `{"source":"1992年决赛（理论试题一）","original_number":6}`。不同套别的来源名须保留区别。对旧数据，形如「试卷名第 6 题 · 题名」的来源自动取「试卷名」分组并识别题号，原始来源保留。显式题号优先；修改时用 `"original_number":null` 清除显式题号，恢复对来源的推断。`GET /api/questions` 与按 ID 查询均返回归组后的 `paper_source` 和实际用于排序的 `original_number`。
 
-后端从 `SHIT_POOL_ADMIN_KEY` 读取管理 Key，只在服务端校验。至少 32 个 ASCII 字符，不得有空白；留空时题库写入和上传均拒绝，读接口不受影响。CLI 使用同一个值，通过 `SHIT_POOL_API_KEY` 注入。旧硬编码 Key 已停用；外网部署须启用 HTTPS。
+后端从 `SHIT_POOL_ADMIN_KEY` 读取管理 Key，只在服务端校验。至少 32 个 ASCII 字符，不得有空白。CLI 通过 `SHIT_POOL_API_KEY` 注入管理 Key 或有写入权限的访问令牌来直接修改题库、上传题图。旧硬编码 Key 已停用；外网部署须启用 HTTPS。
+
+### 投石
+
+任何人都可以在 `/submit` 或用 CLI 递交题包，格式见 [预化粪](frontend/public/submissions/预化粪.md)。API 把投稿和回执存到 PostgreSQL，内置后台任务读取压缩包并整理题目和图片。「管理后台 → 投稿审核」预览并按整包发布或退回。
+
+生产镜像自带 Python 3 和 libarchive。直接在 Windows 11 本地运行 API 时，归档读取使用系统的 libarchive 和 PATH 中的 Python；Linux 本地运行需要 `python3` 和 `libarchive.so.13`。运行任务时由受限子进程从归档读取文件，通过标准输出传给 Rust 导入模块。
 
 ## 命令行
 

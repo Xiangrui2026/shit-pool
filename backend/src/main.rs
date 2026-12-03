@@ -11,6 +11,7 @@ mod paper_drafts;
 mod questions;
 mod render_jobs;
 mod storage;
+mod submissions;
 mod tex;
 
 use std::{env, error::Error};
@@ -47,6 +48,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     }
     if let Some(pool) = &database {
         db::migrate(pool).await?;
+        tokio::spawn(submissions::run(pool.clone()));
     }
     let app = http::router(
         database,
@@ -54,8 +56,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
         render,
         config.admin_key,
         identity::Provider::from_env()?,
-    )
-    .merge(http::feedback::routes()?);
+    );
 
     let listener = tokio::net::TcpListener::bind(config.api_address).await?;
     println!(

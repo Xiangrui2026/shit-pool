@@ -263,7 +263,7 @@ fn validate_formula(math: &str) -> Result<(), &'static str> {
     }
 }
 
-fn allowed_command(name: &str) -> bool {
+pub(crate) fn allowed_command(name: &str) -> bool {
     matches!(
         name,
         "frac"

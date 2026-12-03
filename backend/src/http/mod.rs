@@ -4,7 +4,6 @@ mod contributions;
 mod error;
 mod export;
 mod favorites;
-pub(crate) mod feedback;
 mod forum;
 mod health;
 mod images;
@@ -12,6 +11,7 @@ mod paper_drafts;
 mod questions;
 mod render_jobs;
 mod site_auth;
+mod submissions;
 
 use std::sync::Arc;
 
@@ -112,9 +112,11 @@ pub(crate) fn router(
         )
         .merge(site_auth::routes())
         .merge(forum::public_routes())
+        .merge(submissions::public_routes())
         .merge(
             questions::browser_admin_routes()
                 .merge(contributions::admin_routes())
+                .merge(submissions::admin_routes())
                 .merge(forum::admin_routes())
                 .route_layer(middleware::from_fn_with_state(
                     state.clone(),

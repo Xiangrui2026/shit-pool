@@ -175,6 +175,28 @@ impl Api {
         )
     }
 
+    pub(crate) fn submit(&self, data: Vec<u8>) -> Result<Value> {
+        self.send(
+            self.request(Method::POST, "api/submissions")?
+                .timeout(Duration::from_secs(55))
+                .header(CONTENT_TYPE, "application/octet-stream")
+                .body(data),
+        )
+    }
+
+    pub(crate) fn submission(&self, id: &str) -> Result<Value> {
+        if id.len() != 32
+            || !id
+                .bytes()
+                .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+        {
+            return Err(CliError::usage(
+                "Provide the 32-character import receipt returned by submit.",
+            ));
+        }
+        self.send(self.request(Method::GET, &format!("api/submissions/{id}"))?)
+    }
+
     pub(crate) fn export(&self, id: i32) -> Result<Vec<u8>> {
         use std::io::Read;
 
@@ -300,7 +322,10 @@ impl Api {
             .base
             .join(path)
             .map_err(|_| CliError::usage("Invalid API URL."))?;
-        let auth = if method == Method::GET && path != "api/health" {
+        let auth = if method == Method::GET
+            && path != "api/health"
+            && !path.starts_with("api/submissions/")
+        {
             env::var("SHIT_POOL_API_KEY")
                 .ok()
                 .filter(|value| value.starts_with("spat_"))

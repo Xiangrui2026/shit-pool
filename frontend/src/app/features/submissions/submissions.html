@@ -1,0 +1,52 @@
+<header class="submit-heading">
+  <h1>投石</h1>
+  <p>上传整理好的题目，或把手头的试卷和答案发给我们。</p>
+</header>
+
+<div class="submit-methods">
+  <section class="submit-panel" aria-labelledby="archive-title">
+    <h2 id="archive-title">预化粪</h2>
+    <p>压缩包提交后自动整理，管理员审核通过后入库。</p>
+    <div class="downloads">
+      <a href="/submissions/预化粪.md" download>下载格式说明</a>
+      <a href="/submissions/投稿示例.zip" download>下载示例包</a>
+    </div>
+    <form (submit)="submit($event, archive)" class="archive-form">
+      <label for="submission-archive">选择压缩包 <span>ZIP、7z、RAR · 16 MiB 以内</span></label>
+      <input #archive id="submission-archive" type="file" accept=".zip,.7z,.rar" [disabled]="uploading()" (change)="select(archive.files?.item(0) ?? null)" />
+      @if (uploadError()) { <p class="error" role="alert">{{ uploadError() }}</p> }
+      <button class="primary" type="submit" [disabled]="!chosen() || uploading() || checking()">{{ uploading() ? '正在上传…' : '提交压缩包' }}</button>
+    </form>
+  </section>
+  <section class="submit-panel mail-panel" aria-labelledby="email-title">
+    <h2 id="email-title">集体化粪</h2>
+    <p>可以直接发送试卷、答案和题目来源。</p>
+    <a class="email" [href]="emailLink">{{ email }}</a>
+    <a class="mail-action" [href]="emailLink">写邮件</a>
+  </section>
+</div>
+
+<section class="submit-panel receipt-panel" aria-labelledby="receipt-title">
+  <h2 id="receipt-title">查询投稿进度</h2>
+  <form class="receipt-form" (submit)="lookup(code.value, $event)">
+    <label for="submission-receipt">投稿回执</label>
+    <input #code type="text" id="submission-receipt" maxlength="32" [value]="receipt()" placeholder="输入提交后取得的回执" autocomplete="off" spellcheck="false" />
+    <button type="submit" [disabled]="uploading() || checking()">查询</button>
+  </form>
+  @if (statusError()) { <p class="error" role="alert">{{ statusError() }}</p> }
+  @if (job(); as item) {
+    <div class="receipt-status" aria-live="polite">
+      <strong>{{ labels[item.status] }}</strong>
+      @if (item.question_count) { <span>{{ item.question_count }} 道题</span> }
+      <code>{{ item.id }}</code>
+    </div>
+    @if (item.error) { <p class="error">请按格式说明修正压缩包。<code>{{ item.error }}</code></p> }
+    @if (item.published_ids.length) {
+      <div class="published">
+        @for (id of item.published_ids; track id) {
+          <a [routerLink]="['/questions', id]">题目 #{{ id }}</a>
+        }
+      </div>
+    }
+  }
+</section>

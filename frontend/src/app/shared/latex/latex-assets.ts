@@ -1,6 +1,6 @@
 const imagePath = /^images\/([0-9a-f]{64}\.(?:png|jpg))$/;
 
-export function appendLatexImage(host: HTMLElement, path: string, options: string): boolean {
+export function appendLatexImage(host: HTMLElement, path: string, options: string, imageBase: string): boolean {
   const name = imagePath.exec(path.trim())?.[1];
   if (!name) return false;
 
@@ -11,7 +11,7 @@ export function appendLatexImage(host: HTMLElement, path: string, options: strin
   image.decoding = 'async';
   const width = options.match(/(?:^|,)\s*width\s*=\s*([^,]+)/)?.[1];
   if (width) setRelativeWidth(image, width);
-  image.src = '/api/images/' + name;
+  image.src = imageBase + name;
   host.append(image);
   return true;
 }

@@ -27,11 +27,11 @@ const environments = new Set([
   'gather', 'gather*', 'verbatim', 'verbatim*', 'tikzpicture', 'quote', 'itemize', 'enumerate',
 ]);
 
-export function appendLatexMarkup(host: HTMLElement, source: string): void {
-  appendContent(host, source, 0);
+export function appendLatexMarkup(host: HTMLElement, source: string, imageBase: string): void {
+  appendContent(host, source, imageBase, 0);
 }
 
-function appendContent(host: HTMLElement, source: string, depth: number): void {
+function appendContent(host: HTMLElement, source: string, imageBase: string, depth: number): void {
   if (depth > 32) {
     appendText(host, source);
     return;
@@ -40,13 +40,13 @@ function appendContent(host: HTMLElement, source: string, depth: number): void {
   let offset = 0;
   for (let match = tokens.exec(source); match; match = tokens.exec(source)) {
     appendText(host, source.slice(offset, match.index));
-    offset = renderToken(host, source, match[0], tokens.lastIndex, depth);
+    offset = renderToken(host, source, match[0], tokens.lastIndex, imageBase, depth);
     tokens.lastIndex = offset;
   }
   appendText(host, source.slice(offset));
 }
 
-function renderToken(host: HTMLElement, source: string, token: string, end: number, depth: number): number {
+function renderToken(host: HTMLElement, source: string, token: string, end: number, imageBase: string, depth: number): number {
   const start = end - token.length;
   const document = host.ownerDocument;
   const math = readMath(source, end, token);
@@ -58,14 +58,14 @@ function renderToken(host: HTMLElement, source: string, token: string, end: numb
   if (token === '\\begin') {
     const name = readGroup(source, end);
     if (name && environments.has(name.value)) {
-      const next = renderEnvironment(host, source, start, name.value, name.end, depth);
+      const next = renderEnvironment(host, source, start, name.value, name.end, imageBase, depth);
       if (next !== null) return next;
     }
   }
   if (token === '\\includegraphics' || token === '\\includegraphics*') {
     const options = readGroup(source, end, '[', ']');
     const path = readGroup(source, options?.end ?? end);
-    if (path && appendLatexImage(host, path.value, options?.value ?? '')) return path.end;
+    if (path && appendLatexImage(host, path.value, options?.value ?? '', imageBase)) return path.end;
   }
   if (token === '\\tikz') {
     const raw = source.slice(start).split(/\r?\n/, 1)[0];
@@ -119,7 +119,7 @@ function renderToken(host: HTMLElement, source: string, token: string, end: numb
     }
     if (textStyles[token]) {
       const element = document.createElement(textStyles[token]);
-      appendContent(element, group.value, depth + 1);
+      appendContent(element, group.value, imageBase, depth + 1);
       host.append(element);
       return group.end;
     }
@@ -130,7 +130,7 @@ function renderToken(host: HTMLElement, source: string, token: string, end: numb
     if (token === '\\textcolor' || token === '\\raisebox' || token === '\\setlength' || token === '\\rule') {
       const content = readGroup(source, group.end);
       if (content) {
-        if (token === '\\textcolor' || token === '\\raisebox') appendContent(host, content.value, depth + 1);
+        if (token === '\\textcolor' || token === '\\raisebox') appendContent(host, content.value, imageBase, depth + 1);
         if (token === '\\rule' && group.value.trim() !== '0pt') appendText(host, '______');
         return content.end;
       }
@@ -141,7 +141,7 @@ function renderToken(host: HTMLElement, source: string, token: string, end: numb
 }
 
 function renderEnvironment(
-  host: HTMLElement, source: string, start: number, name: string, offset: number, depth: number,
+  host: HTMLElement, source: string, start: number, name: string, offset: number, imageBase: string, depth: number,
 ): number | null {
   const hasArgument = name === 'tabular' || name === 'minipage';
   const options = hasArgument ? readGroup(source, offset, '[', ']') : null;
@@ -150,14 +150,14 @@ function renderEnvironment(
   if (!body) return null;
 
   if (name === 'tabular') {
-    appendLatexTable(host, body.value, argument?.value ?? '', (cell, value) => appendContent(cell, value, depth + 1));
+    appendLatexTable(host, body.value, argument?.value ?? '', (cell, value) => appendContent(cell, value, imageBase, depth + 1));
   } else if (name === 'itemize' || name === 'enumerate') {
-    appendList(host, body.value, name === 'enumerate', depth + 1);
+    appendList(host, body.value, name === 'enumerate', imageBase, depth + 1);
   } else if (name === 'center' || name === 'minipage' || name === 'quote') {
     const container = host.ownerDocument.createElement(name === 'quote' ? 'blockquote' : 'div');
     container.className = 'latex-' + name;
     if (name === 'minipage' && argument) setRelativeWidth(container, argument.value);
-    appendContent(container, body.value.trim(), depth + 1);
+    appendContent(container, body.value.trim(), imageBase, depth + 1);
     host.append(container);
   } else if (name === 'tikzpicture' || name.startsWith('verbatim')) {
     appendCode(host, name === 'tikzpicture' ? source.slice(start, body.end) : body.value, name === 'tikzpicture');
@@ -168,7 +168,7 @@ function renderEnvironment(
   return body.end;
 }
 
-function appendList(host: HTMLElement, source: string, ordered: boolean, depth: number): void {
+function appendList(host: HTMLElement, source: string, ordered: boolean, imageBase: string, depth: number): void {
   const document = host.ownerDocument;
   const list = ordered ? document.createElement('ol') : document.createElement('ul');
   if (list instanceof HTMLOListElement) {
@@ -182,7 +182,7 @@ function appendList(host: HTMLElement, source: string, ordered: boolean, depth: 
   const appendItem = (end: number) => {
     if (offset === undefined) return;
     const item = document.createElement('li');
-    appendContent(item, source.slice(offset, end).trim(), depth);
+    appendContent(item, source.slice(offset, end).trim(), imageBase, depth);
     list.append(item);
   };
   for (let token = tokens.exec(source); token; token = tokens.exec(source)) {

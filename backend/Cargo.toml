@@ -8,7 +8,6 @@ axum = { version = "0.8", features = ["multipart"] }
 dotenvy = "0.15"
 getrandom = "0.4"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
-lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls-tls"] }
 openidconnect = { version = "4", default-features = false, features = ["reqwest", "rustls-tls"] }
 pulldown-cmark = { version = "0.13", default-features = false }
 regex = "1"

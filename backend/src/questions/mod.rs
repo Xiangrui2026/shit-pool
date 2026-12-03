@@ -6,8 +6,8 @@ mod solutions;
 
 pub(crate) use rating::{QuestionScore, RankOrder, RankedQuestion, Vote, ranking, rate, votes};
 pub(crate) use repository::{
-    categories, find, insert, paper_questions, papers, render_selection, search, soft_delete, tags,
-    update,
+    categories, find, insert, insert_in, paper_questions, papers, render_selection, search,
+    soft_delete, tags, update,
 };
 pub(crate) use solutions::{
     NewSolution, SolutionPatch, add_solution, delete_solution, lock_question, update_solution,
@@ -16,7 +16,7 @@ pub(crate) use solutions::{
 use serde::{Deserialize, Serialize};
 use sqlx::types::Json;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct NewQuestion {
     pub category: String,

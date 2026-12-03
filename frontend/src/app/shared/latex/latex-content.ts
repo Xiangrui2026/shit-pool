@@ -10,13 +10,14 @@ import { appendLatexMarkup } from './latex-markup';
 })
 export class LatexContent {
   readonly source = input.required<string>();
+  readonly imageBase = input('/api/images/');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   constructor() {
     effect(() => {
       const source = this.source();
       this.host.replaceChildren();
-      appendLatexMarkup(this.host, source);
+      appendLatexMarkup(this.host, source, this.imageBase());
     });
   }
 }

@@ -24,7 +24,7 @@ pub(crate) enum ImageError {
 
 pub(crate) struct PreparedImage {
     pub name: String,
-    data: Vec<u8>,
+    pub data: Vec<u8>,
 }
 
 impl ImageStore {
