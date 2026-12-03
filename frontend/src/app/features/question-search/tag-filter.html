@@ -42,7 +42,7 @@
             <li role="option" [id]="'tag-option-' + $index" [attr.aria-selected]="$index === activeIndex()"
               (mousedown)="$event.preventDefault()" (click)="chooseTag(tag.name, field)">
               <span>{{ tag.name }}</span>
-              <small>{{ tag.question_count }} 题</small>
+              <small>{{ tag.question_count }} {{ countUnit() }}</small>
             </li>
           }
         </ul>

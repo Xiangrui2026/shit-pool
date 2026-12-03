@@ -1,11 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, ElementRef, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, afterNextRender, inject, signal, viewChild } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 
 import { AdminQuestionsApi, QuestionEdit } from '../../core/api/admin-questions-api';
 import { Question, QuestionDetails } from '../../core/api/questions-api';
 import { SiteAuth } from '../../core/api/site-auth';
 import { LatexContent } from '../../shared/latex/latex-content';
 import { TexEditor } from '../../shared/latex/tex-editor';
+import { AdminAccess } from './admin-access';
 import { SolutionsAdmin } from './solutions-admin';
 
 const FIELDS: Record<string, string> = {
@@ -27,11 +29,11 @@ const emptyQuestion = (): QuestionEdit => ({ category: '', source: '', original_
   styleUrl: './questions-admin.css',
 })
 export class QuestionsAdmin {
-  protected readonly auth = inject(SiteAuth);
+  private readonly auth = inject(SiteAuth);
+  private readonly admin = inject(AdminAccess);
   private readonly api = inject(AdminQuestionsApi);
   private readonly lifecycle = inject(DestroyRef);
   private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('questionEditor');
-  protected readonly access = signal<'checking' | 'allowed' | 'denied' | 'unavailable'>('checking');
   protected readonly listLoading = signal(false);
   protected readonly editorBusy = signal(false);
   protected readonly error = signal('');
@@ -48,28 +50,9 @@ export class QuestionsAdmin {
   private listRequest = 0;
 
   constructor() {
-    effect(() => {
-      if (this.auth.state() === 'signed-in') {
-        void this.check();
-      } else {
-        this.access.set('checking');
-        this.rows.set([]);
-        this.selected.set(null);
-        this.editor.set(null);
-      }
-    });
-  }
-
-  protected async check(): Promise<void> {
-    this.access.set('checking');
-    try {
-      await this.api.check();
-      if (!this.active()) return;
-      this.access.set('allowed');
-      await this.loadList();
-    } catch (error) {
-      this.failed(error, '暂时无法校验管理员权限。');
-    }
+    void this.loadList();
+    const id = inject(ActivatedRoute).snapshot.queryParamMap.get('question');
+    if (id && /^\d+$/.test(id)) afterNextRender(() => { void this.open(Number(id)); });
   }
 
   protected async search(event: Event, query: string): Promise<void> {
@@ -185,23 +168,14 @@ export class QuestionsAdmin {
   }
 
   protected failed(error: unknown, fallback = '暂时无法完成此操作。'): void {
-    if (!this.active()) return;
+    if (!this.active() || this.admin.handle(error)) return;
     if (error instanceof HttpErrorResponse) {
-      if (error.status === 401) {
-        this.auth.expire();
-        return;
-      }
-      if (error.status === 403 || error.error?.error === 'admin_authorization_unavailable') {
-        this.access.set(error.status === 403 ? 'denied' : 'unavailable');
-        return;
-      }
       const code = error.error?.error as string;
       if (Object.hasOwn(FIELDS, code)) {
         this.error.set(FIELDS[code]);
         return;
       }
     }
-    if (this.access() === 'checking') this.access.set('unavailable');
     this.error.set(fallback);
   }
 

@@ -1,0 +1,10 @@
+.thread { max-width: 880px; margin-inline: auto; }
+.thread-post, .thread-reply, .responses, .reply-form { display: grid; gap: 12px; }
+.thread-post { gap: 14px; }
+.thread-questions { border-top: 1px solid var(--line); padding-top: 12px; }
+.thread-questions ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 5px; }
+.thread-questions .question-link { text-align: start; overflow-wrap: anywhere; max-width: 100%; }
+.responses { margin-top: 20px; }
+.reply-form label { display: grid; gap: 5px; }
+.reply-form textarea { resize: vertical; width: 100%; }
+.reply-form button { justify-self: end; }

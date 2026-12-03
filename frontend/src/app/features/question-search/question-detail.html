@@ -6,6 +6,9 @@
     </div>
     <div class="actions">
       @if (question(); as item) {
+        @if (canEdit()) {
+          <a class="discussion-link" routerLink="/admin/questions" [queryParams]="{ question: item.id }" (click)="close()">编辑题目</a>
+        }
         <button class="download" type="button" [disabled]="exporting()" (click)="download(item)">
           <svg aria-hidden="true"><use href="icons.svg#download" /></svg> {{ exporting() ? '正在打包…' : '下载 TeX ZIP' }}
         </button>
@@ -21,6 +24,7 @@
       @if (exportError()) { <p class="export-error" role="alert">{{ exportError() }}</p> }
       <div class="compose-action">
         <app-draft-picker [questionIds]="[item.id]" />
+        <a class="discussion-link" routerLink="/forum" [queryParams]="{ question: item.id }" (click)="close()">相关讨论</a>
         @if (solutions() !== null || solutionError()) {
           <app-question-rating [questionId]="item.id" [score]="item.score" />
         }

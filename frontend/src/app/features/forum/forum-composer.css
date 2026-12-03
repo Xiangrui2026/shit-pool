@@ -1,0 +1,16 @@
+.composer { max-width: 900px; margin-inline: auto; }
+.composer fieldset, .related { display: grid; gap: 10px; min-width: 0; padding: 0; margin: 0; border: 0; }
+.composer label { display: grid; gap: 4px; font-weight: 650; min-width: 0; }
+.composer label input, .composer label select, .question-search input { width: 100%; min-width: 0; }
+.form-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 10px; }
+.question-search { display: flex; gap: 8px; }
+.question-search button { flex: none; }
+.choices { display: grid; gap: 3px; list-style: none; margin: 0; padding: 0; }
+.choices button { display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: start; overflow-wrap: anywhere; }
+.choices span { flex: none; }
+.editor-tabs { margin-bottom: 0; }
+.editor-tabs [aria-pressed="true"] { color: #4f2f90; background: #ede5f9; }
+.import-confirm { padding: 8px; border-radius: 8px; background: #f4edf9; }
+.preview { min-height: 9.5rem; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.submit-row { justify-content: flex-end; }
+@media (max-width: 420px) { .form-columns { grid-template-columns: minmax(0, 1fr); } }

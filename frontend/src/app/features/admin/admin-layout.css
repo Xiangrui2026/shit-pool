@@ -1,0 +1,15 @@
+.admin-heading { margin: 0 0 18px; }
+h1 { margin: 0; font-size: clamp(24px, 5vw, 35px); }
+.admin-layout { display: grid; grid-template-columns: 174px minmax(0, 1fr); gap: 18px; align-items: start; }
+.admin-nav, .admin-message { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+.admin-nav { display: grid; gap: 4px; }
+.admin-nav a { display: block; min-height: 44px; padding: 11px 12px; border-radius: 8px; color: #4f4567; font-size: 14px; font-weight: 650; }
+.admin-nav a:hover, .admin-nav a.active { color: #543491; background: #f0e8fb; }
+.admin-message { margin: 0; padding: 14px; }
+.admin-message a { color: #5e3ba7; text-decoration: underline; }
+.admin-workspace { min-width: 0; }
+@media (max-width: 680px) {
+  .admin-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .admin-nav { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 5px; text-align: center; }
+  .admin-nav a { padding-inline: 3px; }
+}

@@ -71,7 +71,7 @@ pub(super) async fn require_user(
     authenticated(state, request, next, "login_required", false).await
 }
 
-pub(super) async fn require_question_admin(
+pub(super) async fn require_browser_admin(
     State(state): State<AppState>,
     request: Request,
     next: Next,
@@ -285,6 +285,16 @@ fn provider(state: &AppState) -> Result<&Provider, ApiError> {
     state.identity.as_deref().ok_or_else(unavailable)
 }
 
+pub(super) async fn optional_account(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<Option<Account>, ApiError> {
+    match &state.identity {
+        Some(provider) => account(state, provider, headers).await,
+        None => Ok(None),
+    }
+}
+
 async fn account(
     state: &AppState,
     provider: &Provider,
@@ -341,7 +351,7 @@ fn set_cookie(response: &mut Response, provider: &Provider, kind: &str, value: &
         .append(header::SET_COOKIE, HeaderValue::from_str(&value).unwrap());
 }
 
-fn uncached(body: impl IntoResponse) -> Response {
+pub(super) fn uncached(body: impl IntoResponse) -> Response {
     (
         [
             (header::CACHE_CONTROL, "no-store"),

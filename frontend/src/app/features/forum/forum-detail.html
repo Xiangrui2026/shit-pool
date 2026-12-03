@@ -1,0 +1,72 @@
+<div class="thread">
+  <nav class="forum-header" aria-label="论坛导航">
+    <a class="forum-link" routerLink="/forum">← 论坛</a>
+    @if (post()?.board_id; as board) { <a class="forum-chip" routerLink="/forum" [queryParams]="{ board }">{{ post()?.board }}</a> }
+  </nav>
+  @if (loading()) { <p role="status">正在读取帖子…</p> }
+  @else if (post(); as item) {
+    <article class="forum-panel thread-post">
+      <h1>{{ item.title }}</h1>
+      <p class="forum-muted">{{ item.author }} · {{ item.created_at_ms | date:'yyyy-MM-dd HH:mm' }}</p>
+      <div class="forum-actions">
+        @for (tag of item.tags; track tag) { <a class="forum-chip" routerLink="/forum" [queryParams]="{ tags: tag }">{{ tag }}</a> }
+      </div>
+      <app-markdown-content [source]="item.body" />
+      @if (item.questions.length) {
+        <section class="thread-questions" aria-label="关联题目">
+          <h2>关联题目</h2>
+          <ul>
+            @for (question of item.questions; track question.id) {
+              <li>
+                @if (question.source) {
+                  <button type="button" class="question-link" (click)="detail.open(question.id)">
+                    #{{ question.id }} · {{ question.source }}
+                    @if (question.original_number) { · 第 {{ question.original_number }} 题 }
+                  </button>
+                } @else { <span class="forum-muted">#{{ question.id }} · 题目已下架</span> }
+              </li>
+            }
+          </ul>
+        </section>
+      }
+      @if (item.can_edit) {
+        <div class="forum-actions">
+          @if (!item.archived) { <a class="forum-link" [routerLink]="['/forum/posts', item.id, 'edit']">编辑帖子</a> }
+          @if (confirming()) {
+            <button type="button" [disabled]="busy()" (click)="remove(item.id)">确认删除</button>
+            <button type="button" [disabled]="busy()" (click)="confirming.set(false)">取消</button>
+          } @else { <button type="button" [disabled]="busy()" (click)="confirming.set(true)">删除帖子</button> }
+        </div>
+      }
+    </article>
+    <section class="responses" aria-labelledby="responses-heading">
+      <h2 id="responses-heading">回复</h2>
+      @if (replyError()) { <p class="forum-error" role="alert">{{ replyError() }}</p> }
+      @if (repliesLoading()) { <p class="forum-muted" role="status">正在读取回复…</p> } @else {
+        @for (reply of replies(); track reply.id) {
+          <article class="forum-panel thread-reply">
+            <p class="forum-muted">{{ reply.author }} · {{ reply.created_at_ms | date:'yyyy-MM-dd HH:mm' }}</p>
+            <app-markdown-content [source]="reply.body" />
+          </article>
+        } @empty { <p class="forum-muted">还没有回复。</p> }
+      }
+      @if (page() > 1 || hasNext()) {
+        <nav class="forum-pagination" aria-label="回复分页">
+          <button type="button" [disabled]="repliesLoading() || page() === 1" (click)="loadReplies(item.id, page() - 1)">上一页</button>
+          <span>第 {{ page() }} 页</span>
+          <button type="button" [disabled]="repliesLoading() || !hasNext()" (click)="loadReplies(item.id, page() + 1)">下一页</button>
+        </nav>
+      }
+      @if (item.archived || item.locked) { <p class="forum-muted">{{ item.archived ? '板块已归档，暂停回复。' : '此帖已关闭回复。' }}</p> }
+      @else if (auth.state() === 'signed-in') {
+        <form class="forum-panel reply-form" (submit)="reply($event, item.id, replyBody)">
+          <label>回复正文<textarea #replyBody rows="4" maxlength="8000" placeholder="支持 Markdown" required [disabled]="busy()"></textarea></label>
+          <button class="forum-primary" type="submit" [disabled]="busy()">发布回复</button>
+        </form>
+      } @else if (auth.state() === 'signed-out') {
+        <a class="forum-link" [href]="auth.entry('login', '/forum/posts/' + item.id)">登录后回复</a>
+      }
+    </section>
+  } @else { <p class="forum-error" role="alert">{{ error() }}</p> }
+</div>
+<app-question-detail #detail />

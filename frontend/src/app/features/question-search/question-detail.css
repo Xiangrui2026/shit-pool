@@ -18,6 +18,8 @@ button svg { width: 16px; height: 16px; }
 dt { color: var(--muted); }
 dd { margin: 0; }
 .question-id { display: inline-block; padding: 2px 7px; border-radius: 5px; background: #f1eaff; color: #51318e; font-size: 12px; font-weight: 700; }
+.discussion-link { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 10px; border-radius: 8px; border: 1px solid #e2d6f4; color: #583799; background: #f7f2ff; font-size: 13px; font-weight: 700; }
+.discussion-link:hover { background: #eee4fc; }
 .tags { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; }
 .tags li { padding: 3px 8px; border-radius: 20px; color: #5f419f; background: #f1eaff; font-size: 11px; }
 .block { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 9px; font-size: 14px; line-height: 1.65; }

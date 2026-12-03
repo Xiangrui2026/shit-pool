@@ -1,0 +1,21 @@
+<div class="admin-heading"><h1>管理后台</h1></div>
+@if (auth.state() === 'signed-out') {
+  <p class="admin-message"><a [href]="auth.entry('login', '/admin')">登录后访问管理后台</a></p>
+} @else if (auth.state() === 'unavailable') {
+  <p class="admin-message"><button type="button" (click)="auth.check()">重试登录服务</button></p>
+} @else if (access.state() === 'checking') {
+  <p class="admin-message" role="status">正在校验管理员权限…</p>
+} @else if (access.state() === 'denied') {
+  <p class="admin-message" role="alert">当前账号没有访问管理后台的权限。</p>
+} @else if (access.state() === 'unavailable') {
+  <div class="admin-message"><p role="alert">暂时无法校验管理员权限。</p><button type="button" (click)="access.check()">重试</button></div>
+} @else {
+  <div class="admin-layout">
+    <nav class="admin-nav" aria-label="管理后台导航">
+      <a routerLink="/admin/questions" routerLinkActive="active" ariaCurrentWhenActive="page">题目管理</a>
+      <a routerLink="/admin/boards" routerLinkActive="active" ariaCurrentWhenActive="page">论坛板块</a>
+      <a routerLink="/admin/posts" routerLinkActive="active" ariaCurrentWhenActive="page">帖子管理</a>
+    </nav>
+    <section class="admin-workspace"><router-outlet /></section>
+  </div>
+}

@@ -1,0 +1,63 @@
+<header class="forum-header">
+  <h1>论坛</h1>
+  <a class="forum-primary" routerLink="/forum/new" [queryParams]="composerParams()">发帖</a>
+</header>
+<div class="forum-layout">
+  <aside class="forum-panel board-list" aria-label="论坛板块">
+    <h2>板块</h2>
+    <a routerLink="/forum" queryParamsHandling="merge" [queryParams]="{ board: null, page: null }"
+      [attr.aria-current]="filters().board === undefined ? 'true' : null">全部板块</a>
+    @for (board of boards(); track board.id) {
+      <a routerLink="/forum" queryParamsHandling="merge" [queryParams]="{ board: board.id, page: null }"
+        [attr.aria-current]="filters().board === board.id ? 'true' : null">
+        {{ board.name }} @if (board.archived) { <small>已归档</small> }
+      </a>
+    }
+    @if (boardError()) { <button type="button" (click)="loadBoards()">重试加载板块</button> }
+  </aside>
+  <section class="forum-results" aria-label="帖子列表">
+    @if (selectedBoard()?.description) { <p class="board-description">{{ selectedBoard()?.description }}</p> }
+    <div class="forum-panel filters">
+      <form class="forum-search" (submit)="search($event, keyword.value, scope.value)">
+        <select #scope aria-label="搜索范围" [value]="filters().scope">
+          <option value="all">标题和正文</option><option value="title">仅标题</option><option value="body">仅正文</option>
+        </select>
+        <input #keyword type="search" aria-label="搜索帖子" placeholder="搜索帖子" maxlength="120" [value]="filters().q" />
+        <button type="submit">搜索</button>
+      </form>
+      <app-tag-filter [tags]="tags()" countUnit="篇" [selected]="filters().tags" [mode]="filters().tag_match" [state]="tagState()"
+        (toggled)="toggleTag($event)" (modeChanged)="update({ tag_match: $event })" (cleared)="update({ tags: null })" (retry)="loadTags()" />
+      @if (filters().question; as question) {
+        <button type="button" class="forum-chip" [attr.aria-label]="'移除题目 ' + question + ' 的筛选'" (click)="update({ question: null })">
+          相关题目 #{{ question }} ×
+        </button>
+      }
+    </div>
+    @if (loading()) { <p class="forum-muted" role="status">正在读取帖子…</p> }
+    @else if (error()) { <p role="alert">暂时无法读取帖子。 <button type="button" (click)="load(filters())">重试</button></p> }
+    @else {
+      @for (post of rows(); track post.id) {
+        <article class="forum-panel post-row">
+          <p class="forum-muted"><span class="forum-chip">{{ post.board }}</span> {{ post.author }} · {{ post.active_at_ms | date:'MM-dd HH:mm' }}</p>
+          <h2><a [routerLink]="['/forum/posts', post.id]">{{ post.title }}</a></h2>
+          <p class="excerpt">{{ post.excerpt }}</p>
+          <div class="forum-actions">
+            @for (tag of post.tags; track tag) {
+              <button type="button" class="forum-chip" [attr.aria-pressed]="filters().tags.includes(tag)" (click)="toggleTag(tag)">{{ tag }}</button>
+            }
+            <span class="forum-muted replies">{{ post.reply_count }} 条回复</span>
+          </div>
+        </article>
+      } @empty {
+        <div class="forum-panel empty"><p>没有符合条件的帖子。</p><a routerLink="/forum/new" [queryParams]="composerParams()">开始讨论 →</a></div>
+      }
+      @if (filters().page > 1 || hasNext()) {
+        <nav class="forum-pagination" aria-label="帖子分页">
+          <button type="button" [disabled]="filters().page === 1" (click)="update({ page: filters().page - 1 })">上一页</button>
+          <span>第 {{ filters().page }} 页</span>
+          <button type="button" [disabled]="!hasNext() || filters().page === 10000" (click)="update({ page: filters().page + 1 })">下一页</button>
+        </nav>
+      }
+    }
+  </section>
+</div>

@@ -20,6 +20,28 @@ export const routes: Routes = [
     loadComponent: () => import('./features/papers/paper-browser').then((module) => module.PaperBrowser),
   },
   {
+    path: 'forum',
+    title: '论坛 · SHIT-Pool 石库',
+    loadComponent: () => import('./features/forum/forum-list').then((module) => module.ForumList),
+  },
+  {
+    path: 'forum/new',
+    title: '发帖 · SHIT-Pool 石库',
+    canActivate: [requireAccount],
+    loadComponent: () => import('./features/forum/forum-composer').then((module) => module.ForumComposer),
+  },
+  {
+    path: 'forum/posts/:id/edit',
+    title: '编辑帖子 · SHIT-Pool 石库',
+    canActivate: [requireAccount],
+    loadComponent: () => import('./features/forum/forum-composer').then((module) => module.ForumComposer),
+  },
+  {
+    path: 'forum/posts/:id',
+    title: '帖子 · SHIT-Pool 石库',
+    loadComponent: () => import('./features/forum/forum-detail').then((module) => module.ForumDetail),
+  },
+  {
     path: 'compose',
     title: '组卷 · SHIT-Pool 石库',
     canActivate: [requireAccount],
@@ -33,8 +55,14 @@ export const routes: Routes = [
   },
   {
     path: 'admin',
-    title: '题目管理 · SHIT-Pool 石库',
-    loadComponent: () => import('./features/admin/questions-admin').then((module) => module.QuestionsAdmin),
+    title: '管理后台 · SHIT-Pool 石库',
+    loadComponent: () => import('./features/admin/admin-layout').then((module) => module.AdminLayout),
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'questions' },
+      { path: 'questions', loadComponent: () => import('./features/admin/questions-admin').then((module) => module.QuestionsAdmin) },
+      { path: 'boards', loadComponent: () => import('./features/admin/forum-boards-admin').then((module) => module.ForumBoardsAdmin) },
+      { path: 'posts', loadComponent: () => import('./features/admin/forum-posts-admin').then((module) => module.ForumPostsAdmin) },
+    ],
   },
   {
     path: 'feedback',

@@ -1,0 +1,9 @@
+.forum-markdown { line-height: 1.65; overflow-wrap: anywhere; }
+.forum-markdown > :first-child { margin-top: 0; }
+.forum-markdown > :last-child { margin-bottom: 0; }
+.forum-markdown a { color: #5e3ba7; text-decoration: underline; }
+.forum-markdown pre { overflow: auto; background: #f4eff9; padding: 10px; border-radius: 8px; }
+.forum-markdown blockquote { margin-inline: 0; border-inline-start: 3px solid #a48ad4; padding-inline-start: 12px; color: var(--muted); }
+.forum-markdown table { border-collapse: collapse; display: block; overflow: auto; }
+.forum-markdown th, .forum-markdown td { border: 1px solid var(--line); padding: 4px 8px; }
+.forum-markdown .forum-math-display { overflow-x: auto; }

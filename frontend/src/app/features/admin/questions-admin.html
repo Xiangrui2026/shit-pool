@@ -1,21 +1,8 @@
 <header class="page-heading">
-  <h1>题目管理</h1>
-  @if (access() === 'allowed') {
-    <button type="button" class="primary" [disabled]="editorBusy()" (click)="create()">新增题目</button>
-  }
+  <h2>题目管理</h2>
+  <button type="button" class="primary" [disabled]="editorBusy()" (click)="create()">新增题目</button>
 </header>
 
-@if (auth.state() === 'signed-out') {
-  <section class="panel"><a class="text-link" [href]="auth.entry('login', '/admin')">登录后访问题目管理</a></section>
-} @else if (auth.state() === 'unavailable') {
-  <section class="panel"><button type="button" (click)="auth.check()">重试登录服务</button></section>
-} @else if (access() === 'checking') {
-  <p class="muted" role="status">正在校验管理员权限…</p>
-} @else if (access() === 'denied') {
-  <section class="panel"><p role="alert">当前账号没有题目管理权限。</p></section>
-} @else if (access() === 'unavailable') {
-  <section class="panel"><p role="alert">暂时无法校验管理员权限。</p><button type="button" (click)="check()">重试</button></section>
-} @else {
   <section class="panel" aria-label="题目列表">
     <form class="search" (submit)="search($event, query.value)">
       <input #query aria-label="查找题目" type="search" maxlength="120" placeholder="输入题目 ID、题干或来源" />
@@ -95,4 +82,3 @@
       </div>
     }
   </dialog>
-}

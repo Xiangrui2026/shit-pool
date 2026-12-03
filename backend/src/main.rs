@@ -1,6 +1,7 @@
 mod config;
 mod db;
 mod favorites;
+mod forum;
 mod http;
 mod iam_directory;
 mod identity;

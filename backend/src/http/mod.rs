@@ -3,6 +3,7 @@ mod error;
 mod export;
 mod favorites;
 pub(crate) mod feedback;
+mod forum;
 mod health;
 mod images;
 mod paper_drafts;
@@ -101,14 +102,18 @@ pub(crate) fn router(
         .merge(images::public_routes())
         .route("/api/questions/{id}/export", get(export::download))
         .merge(site_auth::routes())
+        .merge(forum::public_routes())
         .merge(
-            questions::browser_admin_routes().route_layer(middleware::from_fn_with_state(
-                state.clone(),
-                site_auth::require_question_admin,
-            )),
+            questions::browser_admin_routes()
+                .merge(forum::admin_routes())
+                .route_layer(middleware::from_fn_with_state(
+                    state.clone(),
+                    site_auth::require_browser_admin,
+                )),
         )
         .merge(
             favorites::routes()
+                .merge(forum::member_routes())
                 .merge(questions::personal_routes())
                 .route("/api/auth/avatar", get(site_auth::avatar))
                 .route_layer(middleware::from_fn_with_state(

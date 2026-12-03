@@ -1,6 +1,9 @@
-import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, effect, inject, signal, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import { Question, QuestionsApi, Solution } from '../../core/api/questions-api';
+import { AdminQuestionsApi } from '../../core/api/admin-questions-api';
+import { SiteAuth } from '../../core/api/site-auth';
 import { LatexContent } from '../../shared/latex/latex-content';
 import { QuestionRating } from '../../shared/question-rating/question-rating';
 import { DraftPicker } from '../compose/draft-picker';
@@ -8,24 +11,42 @@ import { FavoritePicker } from '../favorites/favorite-picker';
 
 @Component({
   selector: 'app-question-detail',
-  imports: [LatexContent, QuestionRating, FavoritePicker, DraftPicker],
+  imports: [LatexContent, QuestionRating, FavoritePicker, DraftPicker, RouterLink],
   templateUrl: './question-detail.html',
   styleUrl: './question-detail.css',
 })
 export class QuestionDetail {
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('detail');
   private readonly api = inject(QuestionsApi);
+  private readonly admin = inject(AdminQuestionsApi);
+  private readonly auth = inject(SiteAuth);
   protected readonly question = signal<Question | null>(null);
   protected readonly questionId = signal<number | null>(null);
   protected readonly exporting = signal(false);
   protected readonly exportError = signal('');
   protected readonly solutions = signal<Solution[] | null>(null);
   protected readonly solutionError = signal(false);
+  protected readonly canEdit = signal(false);
   private pendingDetail = 0;
   private pendingExport = 0;
 
+  constructor() {
+    effect((onCleanup) => {
+      const signedIn = this.auth.state() === 'signed-in';
+      const id = this.questionId();
+      this.canEdit.set(false);
+      if (!id || !signedIn) return;
+      let current = true;
+      onCleanup(() => { current = false; });
+      void this.admin.check().then(() => {
+        if (current && this.auth.state() === 'signed-in' && this.questionId() === id) this.canEdit.set(true);
+      }).catch(() => undefined);
+    });
+  }
+
   open(question: Question | number): void {
     const id = typeof question === 'number' ? question : question.id;
+    this.canEdit.set(false);
     this.questionId.set(id);
     this.question.set(typeof question === 'number' ? null : question);
     this.dialog().nativeElement.showModal();
@@ -57,6 +78,7 @@ export class QuestionDetail {
     this.pendingExport++;
     this.question.set(null);
     this.questionId.set(null);
+    this.canEdit.set(false);
     this.exporting.set(false);
     this.exportError.set('');
     this.solutions.set(null);

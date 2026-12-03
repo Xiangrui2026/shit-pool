@@ -1,0 +1,36 @@
+<header class="forum-header"><h2>论坛板块</h2><button type="button" class="forum-primary" [disabled]="busy() || loading()" (click)="edit()">新建板块</button></header>
+@if (error()) { <p class="forum-error admin-error" role="alert">{{ error() }}</p> }
+<section class="forum-panel admin-panel" aria-label="板块列表">
+  @if (loading()) { <p class="forum-muted" role="status">正在读取板块…</p> }
+  @for (board of items(); track board.id) {
+    <article class="admin-row">
+      <div class="row-content">
+        <h3>{{ board.name }} <span class="forum-chip">{{ board.archived ? '已归档' : '开放' }}</span></h3>
+        <p class="forum-muted">{{ board.description || '暂无简介' }} · 排序 {{ board.position }}</p>
+      </div>
+      <div class="forum-actions">
+        <button type="button" [disabled]="busy()" (click)="edit(board)">编辑</button>
+        <button type="button" [disabled]="busy() || form() !== null" (click)="archive(board)">{{ board.archived ? '恢复' : '归档' }}</button>
+      </div>
+    </article>
+  } @empty {
+    @if (!loading() && !error()) { <p class="forum-muted">暂无板块。</p> }
+    @if (error()) { <button type="button" (click)="load()">重试</button> }
+  }
+</section>
+@if (form(); as entry) {
+  <form class="forum-panel admin-form" (submit)="submit($event)">
+    <h3>{{ entry.id ? '编辑板块' : '新建板块' }}</h3>
+    <fieldset [disabled]="busy()">
+      <div class="admin-fields">
+        <label>板块名称<input name="name" required maxlength="60" [value]="entry.name" /></label>
+        <label>排序（越小越靠前）<input name="position" required type="number" min="0" max="100000" step="1" [value]="entry.position" /></label>
+      </div>
+      <label>板块简介<textarea name="description" rows="2" maxlength="240" [value]="entry.description"></textarea></label>
+      <div class="forum-actions admin-submit">
+        <button type="button" (click)="form.set(null)">取消</button>
+        <button type="submit" class="forum-primary">{{ busy() ? '正在保存…' : '保存板块' }}</button>
+      </div>
+    </fieldset>
+  </form>
+}

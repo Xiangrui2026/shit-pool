@@ -224,8 +224,31 @@ jobs:
           owner_request "$managed_url" | jq -e --argjson id "$second_solution" '.notes == "Updated" and (.solutions | length == 2) and .solutions[0].id == $id and .solutions[0].is_default'
           owner_request --request DELETE "$managed_url/solutions/$first_solution"
           owner_request "$managed_url" | jq -e '.solutions | length == 1'
+
+          phase="verify forum associations, search and moderation"
+          forum="$base/api/forum"
+          post_admin="$base/api/admin/forum"
+          board="$(curl --fail --silent --show-error "$forum/boards" | jq -er '.[0].id')"
+          post="$(jq -nc --argjson board "$board" --argjson first "$id" --argjson second "$managed" \
+            '{board_id:$board,title:"Forum fixture",body:"**Forum content**",tags:["ci","smoke"],question_ids:[$first,$second]}')"
+          test "$(http_code --header 'Content-Type: application/json' --data "$post" "$forum/posts")" = 401
+          post_id="$(curl --fail --silent --show-error --cookie "$other_cookie" --header "Origin: $base" \
+            --header 'Content-Type: application/json' --data "$post" "$forum/posts" | jq -er '.id')"
+          thread="$forum/posts/$post_id"
+          curl --fail --silent --show-error --get "$forum/posts" --data-urlencode "question=$managed" \
+            --data-urlencode "board=$board" --data-urlencode 'q=Forum fixture' --data-urlencode 'scope=title' \
+            --data-urlencode 'tags=ci,smoke' --data-urlencode 'tag_match=all' | jq -e --argjson id "$post_id" '.items[0].id == $id'
+          curl --fail --silent --show-error --cookie "$other_cookie" "$thread" |
+            jq -e --argjson first "$id" --argjson second "$managed" '.can_edit and ([.questions[].id] == [$first,$second])'
+          owner_request --header 'Content-Type: application/json' --data '{"body":"Forum reply"}' "$thread/replies" | jq -e '.body == "Forum reply"'
+          test "$(http_code --cookie "$other_cookie" "$post_admin/posts")" = 403
+          owner_request --request PATCH --header 'Content-Type: application/json' --data '{"hidden":true}' "$post_admin/posts/$post_id"
+          test "$(http_code "$thread")" = 404
+          owner_request "$post_admin/posts/$post_id" | jq -e '.body == "**Forum content**"'
+          owner_request --request PATCH --header 'Content-Type: application/json' --data '{"hidden":false}' "$post_admin/posts/$post_id"
           owner_request --request DELETE "$managed_url"
           test "$(http_code "$base/api/questions/$managed")" = 404
+          curl --fail --silent --show-error "$thread" | jq -e '.questions[1].source == null'
 
           phase="verify account voting and the historical score"
           rating="$base/api/questions/$id/rating"

@@ -2,7 +2,7 @@
 .page-heading, .modal-heading, .button-row, .pagination, .confirm {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
 }
-h1 { margin: 0 0 8px; font-size: clamp(23px, 5vw, 35px); }
+.page-heading > h2 { font-size: 1.3rem; }
 h2, h3 { margin: 0; font-size: 1.15rem; }
 .panel { margin-top: 12px; padding: clamp(12px, 3vw, 24px); border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 button, input, textarea { padding: 8px 10px; border: 1px solid #ddd3eb; border-radius: 8px; color: #3d2c63; background: #fff; font: inherit; font-size: 13px; }

@@ -1,0 +1,55 @@
+<header class="forum-header"><h2>帖子管理</h2></header>
+<section class="forum-panel admin-panel" aria-label="帖子管理列表">
+  <form class="forum-actions admin-search" (submit)="search($event, q.value, board.value, status.value)">
+    <input #q type="search" maxlength="120" placeholder="标题或正文" aria-label="搜索帖子" />
+    <select #board aria-label="板块">
+      <option value="">全部板块</option>
+      @for (entry of boards(); track entry.id) { <option [value]="entry.id">{{ entry.name }}</option> }
+    </select>
+    <select #status aria-label="可见状态"><option value="">全部状态</option><option value="visible">公开</option><option value="hidden">已隐藏</option></select>
+    <button type="submit" [disabled]="loading() || busy()">筛选</button>
+  </form>
+  @if (error()) { <p class="forum-error admin-error" role="alert">{{ error() }}</p> }
+  @if (loading()) { <p class="forum-muted" role="status">正在读取帖子…</p> } @else {
+    @for (post of rows(); track post.id) {
+      <article class="moderation-row">
+        <div class="admin-row">
+          <div class="row-content">
+            <h3>{{ post.title }}</h3>
+            <p class="forum-muted">{{ post.board }} · {{ post.author }} · {{ post.active_at_ms | date:'MM-dd HH:mm' }}</p>
+            <span class="forum-chip">{{ post.hidden ? '已隐藏' : '公开' }}</span>
+            @if (post.locked) { <span class="forum-chip">已锁定回复</span> }
+          </div>
+          <div class="forum-actions">
+            <button type="button" (click)="inspect(post.id)" [attr.aria-expanded]="inspected() === post.id">{{ inspected() === post.id ? '收起' : '查看' }}</button>
+            <button type="button" [disabled]="busy()" (click)="edit(post.id, { locked: !post.locked })">{{ post.locked ? '解锁' : '锁定' }}</button>
+            <button type="button" [disabled]="busy()" (click)="edit(post.id, { hidden: !post.hidden })">{{ post.hidden ? '恢复' : '隐藏' }}</button>
+          </div>
+        </div>
+        @if (inspected() === post.id) {
+          @if (detail(); as item) {
+            <div class="detail-preview">
+              <app-markdown-content [source]="item.body" />
+              <div class="forum-actions">
+                <select #target aria-label="移帖目标板块">
+                  <option value="">选择目标板块</option>
+                  @for (entry of boards(); track entry.id) {
+                    @if (!entry.archived && entry.id !== item.board_id) { <option [value]="entry.id">{{ entry.name }}</option> }
+                  }
+                </select>
+                <button type="button" [disabled]="busy()" (click)="target.value && edit(item.id, { board_id: +target.value })">移动帖子</button>
+              </div>
+            </div>
+          } @else { <p class="forum-muted" role="status">正在读取正文…</p> }
+        }
+      </article>
+    } @empty { <p class="forum-muted">{{ error() ? '读取失败。' : '没有符合条件的帖子。' }}</p> }
+    @if (page() > 1 || hasNext()) {
+      <nav class="forum-pagination" aria-label="帖子管理分页">
+        <button type="button" [disabled]="page() === 1 || busy()" (click)="load(page() - 1)">上一页</button>
+        <span>第 {{ page() }} 页</span>
+        <button type="button" [disabled]="!hasNext() || busy()" (click)="load(page() + 1)">下一页</button>
+      </nav>
+    }
+  }
+</section>

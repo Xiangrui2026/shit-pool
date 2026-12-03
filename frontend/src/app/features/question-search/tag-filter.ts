@@ -11,6 +11,7 @@ const SUGGESTION_LIMIT = 20;
 })
 export class TagFilter {
   readonly tags = input.required<Tag[]>();
+  readonly countUnit = input('题');
   readonly selected = input.required<string[]>();
   readonly mode = input.required<TagMatch>();
   readonly state = input.required<'loading' | 'ready' | 'error'>();

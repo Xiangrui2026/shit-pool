@@ -1,0 +1,17 @@
+h2 { font-size: 1.3rem; }
+.admin-panel { display: grid; gap: 9px; }
+.admin-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; padding-block: 8px; }
+.admin-row + .admin-row, .moderation-row { border-top: 1px solid var(--line); }
+.row-content { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.row-content h3 { margin-bottom: 4px; }
+.row-content > .forum-chip { margin: 5px 4px 0 0; }
+.admin-form { margin-top: 12px; }
+.admin-form fieldset { display: grid; gap: 10px; min-width: 0; border: 0; padding: 0; margin: 8px 0 0; }
+.admin-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 8px; }
+.admin-form label { display: grid; gap: 4px; min-width: 0; font-size: 14px; font-weight: 650; }
+.admin-form textarea { resize: vertical; }
+.admin-submit { justify-content: flex-end; }
+.admin-error { margin-bottom: 10px; }
+.admin-search input { flex: 1 1 150px; min-width: 0; }
+.detail-preview { display: grid; gap: 12px; padding: 9px 12px; background: #fbf8ff; border-radius: 8px; }
+@media (max-width: 420px) { .admin-fields { grid-template-columns: minmax(0, 1fr); } }

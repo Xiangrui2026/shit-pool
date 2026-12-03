@@ -15,7 +15,12 @@
             "index": "src/index.html",
             "outputPath": "dist/shit-pool",
             "tsConfig": "tsconfig.json",
-            "styles": ["katex/dist/katex.min.css", "src/styles.css"],
+            "styles": [
+              "katex/dist/katex.min.css",
+              "@milkdown/crepe/theme/common/style.css",
+              "@milkdown/crepe/theme/frame.css",
+              "src/styles.css"
+            ],
             "assets": [{ "glob": "**/*", "input": "public" }]
           },
           "configurations": {

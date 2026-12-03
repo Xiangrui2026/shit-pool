@@ -1,0 +1,92 @@
+<div class="composer">
+  <header class="forum-header">
+    <h1>{{ id ? '编辑帖子' : '发帖' }}</h1>
+    <a class="forum-link" [routerLink]="id ? ['/forum/posts', id] : ['/forum']">返回</a>
+  </header>
+  @if (auth.state() === 'unavailable') {
+    <button type="button" (click)="auth.check()">重试登录服务</button>
+  } @else if (auth.state() === 'signed-in') {
+    @if (loading()) { <p role="status">正在读取发帖表单…</p> }
+    @else if (!available() || !openBoards().length) {
+      <p role="alert">{{ error() || '暂无开放的板块。' }}</p>
+      <button type="button" (click)="load()">重新加载</button>
+    } @else {
+      <form class="forum-panel composer-form" (submit)="save($event)">
+        <fieldset [disabled]="busy()">
+          <label>标题<input name="title" maxlength="160" required [value]="post()?.title ?? ''" placeholder="填写帖子标题" /></label>
+          <div class="form-columns">
+            <label>板块
+              <select name="board_id" required>
+                @for (entry of openBoards(); track entry.id) { <option [value]="entry.id" [selected]="entry.id === board()">{{ entry.name }}</option> }
+              </select>
+            </label>
+            <label>标签<input name="tags" [value]="post()?.tags?.join(', ') ?? ''" placeholder="用逗号分隔多个标签" maxlength="420" /></label>
+          </div>
+          <section class="related" aria-labelledby="related-heading">
+            <h2 id="related-heading">关联题目 <small class="forum-muted">{{ questions().length }} / 20</small></h2>
+            <div class="forum-actions">
+              @for (question of questions(); track question.id) {
+                <button type="button" class="forum-chip" [attr.aria-label]="'移除题目 ' + question.id" (click)="remove(question.id)">
+                  #{{ question.id }} · {{ question.source ?? '题目已下架' }} ×
+                </button>
+              }
+            </div>
+            <div class="question-search">
+              <input #term type="search" maxlength="120" placeholder="输入题目 ID、题干或来源" aria-label="搜索关联题目"
+                (keydown)="searchOnEnter($event, term.value)" />
+              <button type="button" [disabled]="finding()" (click)="find(term.value)">搜索题目</button>
+            </div>
+            @if (searchError()) { <p class="forum-error" role="alert">{{ searchError() }}</p> }
+            @if (searched()) {
+              <ul class="choices">
+                @for (question of candidates(); track question.id) {
+                  <li><button type="button" (click)="add(question)" [disabled]="selected().has(question.id) || questions().length >= 20">
+                    #{{ question.id }} · {{ question.source }} @if (question.original_number) { · 第 {{ question.original_number }} 题 }
+                    <span>{{ selected().has(question.id) ? '已选' : '添加' }}</span>
+                  </button></li>
+                } @empty { <li class="forum-muted">没有匹配的题目。</li> }
+              </ul>
+            }
+          </section>
+          <div class="forum-header editor-tabs">
+            <div class="forum-actions" aria-label="正文编辑方式">
+              <button type="button" (click)="show('rich')" [attr.aria-pressed]="mode() === 'rich'">富文本</button>
+              <button type="button" (click)="show('markdown')" [attr.aria-pressed]="mode() === 'markdown'">Markdown</button>
+              <button type="button" (click)="show('preview')" [attr.aria-pressed]="mode() === 'preview'">预览</button>
+            </div>
+            <input #file type="file" accept=".md,.markdown" hidden (change)="readFile(file)" />
+            <button type="button" (click)="file.click()">导入 .md</button>
+          </div>
+          @if (importSource() !== null) {
+            <div class="forum-actions import-confirm">
+              <span>如何将文件导入已有正文？</span>
+              <button type="button" (click)="insertImport(true)">追加</button>
+              <button type="button" (click)="insertImport(false)">替换</button>
+              <button type="button" (click)="importSource.set(null)">取消</button>
+            </div>
+          }
+          @switch (mode()) {
+            @case ('rich') {
+              <app-rich-markdown-editor [(value)]="body" [disabled]="busy()" (failed)="fallback()" />
+            }
+            @case ('markdown') {
+              <app-source-editor label="Markdown 正文" [language]="markdownLanguage" [(value)]="body" [disabled]="busy()" />
+            }
+            @case ('preview') {
+              <section class="preview" aria-label="帖子预览">
+                @if (body().trim()) { <app-markdown-content [source]="body()" /> }
+                @else { <p class="forum-muted">正文为空。</p> }
+              </section>
+            }
+          }
+          @if (error()) { <p class="forum-error" role="alert">{{ error() }}</p> }
+          <div class="forum-actions submit-row">
+            <button type="submit" class="forum-primary" [disabled]="busy() || importSource() !== null">
+              {{ busy() ? '正在保存…' : id ? '保存修改' : '发布帖子' }}
+            </button>
+          </div>
+        </fieldset>
+      </form>
+    }
+  }
+</div>
