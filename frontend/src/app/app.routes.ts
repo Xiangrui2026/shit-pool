@@ -1,5 +1,7 @@
 import { Routes } from '@angular/router';
 
+import { requireAccount } from './core/api/require-account';
+
 export const routes: Routes = [
   {
     path: '',
@@ -20,11 +22,13 @@ export const routes: Routes = [
   {
     path: 'compose',
     title: '组卷 · SHIT-Pool 石库',
+    canActivate: [requireAccount],
     loadComponent: () => import('./features/compose/paper-composer').then((module) => module.PaperComposer),
   },
   {
     path: 'favorites',
     title: '我的收藏 · SHIT-Pool 石库',
+    canActivate: [requireAccount],
     loadComponent: () => import('./features/favorites/favorites').then((module) => module.Favorites),
   },
   {

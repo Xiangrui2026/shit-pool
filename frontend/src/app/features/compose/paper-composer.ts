@@ -56,11 +56,6 @@ export class PaperComposer {
       this.jobs.set([]);
       this.page.set(1);
     });
-    void this.checkSession();
-  }
-
-  protected async checkSession(): Promise<void> {
-    await this.auth.check();
   }
 
   protected async refresh(page = this.page(), quiet = false): Promise<void> {

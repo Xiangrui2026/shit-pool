@@ -39,7 +39,6 @@ details { margin: 8px 0; padding: 6px; font-size: 14px; }
 .folder-form { align-items: end; padding: 10px 0; }
 .folder-form label { display: grid; gap: 5px; font-size: 13px; }
 .pagination { margin-top: 12px; font-size: 13px; }
-.guest h2 { margin-bottom: 12px; }
 @media (max-width: 660px) {
   .workspace { grid-template-columns: minmax(0, 1fr); }
   .folders ul { max-height: 235px; overflow-y: auto; }

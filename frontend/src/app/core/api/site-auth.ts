@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { DOCUMENT, Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom, timeout } from 'rxjs';
 
 type State = 'checking' | 'signed-in' | 'signed-out' | 'unavailable';
@@ -13,6 +13,7 @@ interface Session {
 @Injectable({ providedIn: 'root' })
 export class SiteAuth {
   private readonly http = inject(HttpClient);
+  private readonly document = inject(DOCUMENT);
   private readonly current = signal<{ state: State; username?: string }>({ state: 'checking' });
   private pending: Promise<boolean> | undefined;
 
@@ -22,6 +23,10 @@ export class SiteAuth {
 
   entry(action: 'login' | 'register', returnTo: string): string {
     return `/api/auth/${action}?return_to=${encodeURIComponent(returnTo)}`;
+  }
+
+  redirectToLogin(returnTo: string): void {
+    this.document.location.replace(this.entry('login', returnTo));
   }
 
   check(): Promise<boolean> {

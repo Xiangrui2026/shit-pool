@@ -9,12 +9,6 @@
 @switch (auth.state()) {
   @case ('checking') { <p role="status">正在确认登录状态…</p> }
   @case ('unavailable') { <button type="button" (click)="auth.check()">重试登录服务</button> }
-  @case ('signed-out') {
-    <section class="panel guest">
-      <h2>登录后使用收藏夹</h2>
-      <a class="primary" [href]="auth.entry('login', '/favorites')">使用 MaggotIAM 登录</a>
-    </section>
-  }
   @case ('signed-in') {
     @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
     <div class="workspace">

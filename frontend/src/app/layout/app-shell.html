@@ -9,8 +9,6 @@
       <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">首页</a>
       <a routerLink="/search" routerLinkActive="active" ariaCurrentWhenActive="page">查石</a>
       <a routerLink="/papers" routerLinkActive="active" ariaCurrentWhenActive="page">套题</a>
-      <a routerLink="/compose" routerLinkActive="active" ariaCurrentWhenActive="page">组卷</a>
-      <a routerLink="/favorites" routerLinkActive="active" ariaCurrentWhenActive="page">收藏</a>
       <a routerLink="/feedback" routerLinkActive="active" ariaCurrentWhenActive="page">反馈</a>
       <a routerLink="/about" routerLinkActive="active" ariaCurrentWhenActive="page">关于</a>
     </nav>
@@ -35,6 +33,8 @@
                 <strong dir="auto">{{ auth.username() || '我的账号' }}</strong>
                 <small>MaggotIAM 账号</small>
               </div>
+              <a routerLink="/compose" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="dismissAccount()">组卷</a>
+              <a routerLink="/favorites" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="dismissAccount()">收藏</a>
               <a [href]="auth.profileUrl" target="_blank" rel="noopener noreferrer" (click)="dismissAccount()">修改个人资料 <span aria-hidden="true">↗</span></a>
               @if (adminAllowed()) { <a routerLink="/admin" (click)="dismissAccount()">题目管理</a> }
               <button type="button" [disabled]="loggingOut()" (click)="logout()">{{ loggingOut() ? '退出中…' : '退出登录' }}</button>

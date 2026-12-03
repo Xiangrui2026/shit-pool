@@ -119,7 +119,7 @@
   text-align: start;
   cursor: pointer;
 }
-.account-panel a:hover, .account-panel button:hover { background: #f1ebfb; }
+.account-panel a:hover, .account-panel a.active, .account-panel button:hover { background: #f1ebfb; }
 .account-panel a { justify-content: space-between; gap: 8px; }
 .account-panel a span { color: var(--muted); }
 .account-panel button:disabled { color: var(--muted); }
@@ -136,7 +136,8 @@
   .brand strong { font-size: 15px; }
   .masthead-nav {
     display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     padding-top: 5px;
     border-top: 1px solid #322a46;
   }

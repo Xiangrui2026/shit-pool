@@ -5,6 +5,7 @@ import { filter } from 'rxjs';
 
 import { SiteAuth } from '../core/api/site-auth';
 import { AdminQuestionsApi } from '../core/api/admin-questions-api';
+import { isLoginFailure, requireAccount } from '../core/api/require-account';
 
 @Component({
   selector: 'app-root',
@@ -30,6 +31,8 @@ export class AppShell {
   private readonly accountMenu = viewChild<ElementRef<HTMLDetailsElement>>('accountMenu');
   protected readonly path = computed(() => this.navigation()?.urlAfterRedirects ?? this.router.url);
   protected readonly loginError = computed(() => this.query()?.get('login'));
+  private readonly protectedPage = computed(() => !!this.navigation()
+    && !!this.router.routerState.snapshot.root.firstChild?.routeConfig?.canActivate?.includes(requireAccount));
 
   constructor() {
     void this.auth.check();
@@ -37,6 +40,12 @@ export class AppShell {
       if (this.auth.state() !== 'signed-in') {
         this.avatarReady.set(false);
         this.adminAllowed.set(false);
+      }
+    });
+    effect(() => {
+      if (this.auth.state() === 'signed-out' && this.protectedPage() && !this.loggingOut()
+        && !this.router.currentNavigation() && !isLoginFailure(this.loginError())) {
+        this.auth.redirectToLogin(this.path());
       }
     });
   }
@@ -59,6 +68,7 @@ export class AppShell {
     this.logoutError.set(false);
     try {
       await this.auth.logout();
+      if (this.protectedPage()) await this.router.navigateByUrl('/', { replaceUrl: true });
     } catch {
       this.logoutError.set(true);
     } finally {
