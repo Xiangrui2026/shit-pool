@@ -5,13 +5,14 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { AdminQuestionsApi } from '../../core/api/admin-questions-api';
-import { QuestionDetails, QuestionsApi } from '../../core/api/questions-api';
+import { QuestionDetails, QuestionsApi, Solution } from '../../core/api/questions-api';
 import { SiteAuth } from '../../core/api/site-auth';
 import { positiveRouteNumber } from '../../core/routing/route-number';
 import { LatexContent } from '../../shared/latex/latex-content';
 import { QuestionRating } from '../../shared/question-rating/question-rating';
 import { DraftPicker } from '../compose/draft-picker';
 import { FavoritePicker } from '../favorites/favorite-picker';
+import { QuestionSolutions } from './question-solutions';
 
 const BACK_LABELS = new Map([
   ['/', '返回排行榜'],
@@ -22,7 +23,7 @@ const BACK_LABELS = new Map([
 
 @Component({
   selector: 'app-question-detail',
-  imports: [LatexContent, QuestionRating, FavoritePicker, DraftPicker, RouterLink],
+  imports: [LatexContent, QuestionRating, FavoritePicker, DraftPicker, RouterLink, QuestionSolutions],
   templateUrl: './question-detail.html',
   styleUrl: './question-detail.css',
 })
@@ -52,7 +53,7 @@ export class QuestionDetail {
     }
     return { label: '返回查石', url: this.router.parseUrl('/search') };
   });
-  protected readonly solutions = computed(() => {
+  protected readonly solutions = computed<Solution[]>(() => {
     const question = this.question();
     return question?.solutions ?? (question?.answer.trim()
       ? [{ id: 0, title: '答案', body: question.answer, is_default: true }]
@@ -80,9 +81,9 @@ export class QuestionDetail {
     });
   }
 
-  protected async load(id = this.questionId()): Promise<void> {
+  protected async load(id = this.questionId(), refresh = false): Promise<void> {
     const request = ++this.pendingDetail;
-    this.question.set(null);
+    if (!refresh) this.question.set(null);
     if (id === null) {
       this.status.set('missing');
       return;
@@ -95,7 +96,12 @@ export class QuestionDetail {
       this.status.set('ready');
     } catch (error) {
       if (request !== this.pendingDetail || this.lifetime.destroyed || this.questionId() !== id) return;
-      this.status.set(error instanceof HttpErrorResponse && error.status === 404 ? 'missing' : 'error');
+      if (error instanceof HttpErrorResponse && error.status === 404) {
+        this.question.set(null);
+        this.status.set('missing');
+      } else {
+        this.status.set('error');
+      }
     }
   }
 

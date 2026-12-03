@@ -75,7 +75,7 @@ pub(crate) async fn find(pool: &PgPool, id: i32) -> Result<Option<QuestionDetail
                 q.stem, q.answer, q.notes, q.tags, q.score,
                 COALESCE((
                     SELECT json_agg(solution ORDER BY is_default DESC, id) FROM (
-                        SELECT id, title, body,
+                        SELECT id, title, body, contributor_name AS contributor,
                                row_number() OVER (ORDER BY is_preferred DESC, id) = 1 AS is_default
                         FROM question_solutions
                         WHERE question_id = q.id AND deleted_at IS NULL

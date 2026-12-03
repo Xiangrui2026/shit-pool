@@ -1,0 +1,11 @@
+<form class="contribution-form" (submit)="submit($event, title.value)">
+  <label>解答标题<input #title name="title" maxlength="120" placeholder="选填，默认显示为「贡献解答」" [disabled]="busy()" /></label>
+  <p class="hint">用工具栏插入公式或图片。可选 PNG、JPEG，最多 6 张，发布后解答与图片公开。</p>
+  <app-rich-markdown-editor label="解答正文" [imageUpload]="addImage" [disabled]="busy()" (failed)="unavailable.set(true)" />
+  @if (unavailable()) { <p class="error" role="alert">编辑器暂时无法打开，请关闭后重试。</p> }
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  <div class="buttons">
+    <button type="button" [disabled]="busy()" (click)="cancelled.emit()">取消</button>
+    <button type="submit" class="primary" [disabled]="busy() || unavailable()">{{ busy() ? '正在发布…' : '发布解答' }}</button>
+  </div>
+</form>

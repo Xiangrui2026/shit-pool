@@ -3,7 +3,7 @@ use std::{
     sync::Arc,
 };
 
-use image::{ImageFormat, ImageReader, Limits};
+use image::{DynamicImage, ImageFormat, ImageReader, Limits};
 use sha2::{Digest, Sha256};
 
 use crate::storage::{FileKey, FileStore};
@@ -22,6 +22,11 @@ pub(crate) enum ImageError {
     Io,
 }
 
+pub(crate) struct PreparedImage {
+    pub name: String,
+    data: Vec<u8>,
+}
+
 impl ImageStore {
     pub(crate) fn new(storage: impl FileStore + 'static) -> Self {
         Self(Arc::new(storage))
@@ -31,13 +36,41 @@ impl ImageStore {
         if data.len() > MAX_IMAGE_SIZE {
             return Err(ImageError::TooLarge);
         }
-        let extension = validate_image(data)?;
-        let name = format!("{:x}.{extension}", Sha256::digest(data));
-        let key = FileKey::new(&name).ok_or(ImageError::Io)?;
+        let (_, _, extension) = decode_image(data)?;
+        let name = image_name(data, extension);
+        self.write(&name, data)?;
+        Ok(name)
+    }
+
+    pub(crate) fn prepare_public(data: &[u8]) -> Result<PreparedImage, ImageError> {
+        if data.len() > MAX_IMAGE_SIZE {
+            return Err(ImageError::TooLarge);
+        }
+        let (image, format, extension) = decode_image(data)?;
+        let mut normalized = Cursor::new(Vec::new());
+        image
+            .write_to(&mut normalized, format)
+            .map_err(|_| ImageError::Invalid)?;
+        let data = normalized.into_inner();
+        if data.len() > MAX_IMAGE_SIZE {
+            return Err(ImageError::TooLarge);
+        }
+        Ok(PreparedImage {
+            name: image_name(&data, extension),
+            data,
+        })
+    }
+
+    pub(crate) fn save_public(&self, image: PreparedImage) -> Result<(), ImageError> {
+        self.write(&image.name, &image.data)
+    }
+
+    fn write(&self, name: &str, data: &[u8]) -> Result<(), ImageError> {
+        let key = FileKey::new(name).ok_or(ImageError::Io)?;
         self.0
             .put_if_absent(key, data)
             .map_err(|_| ImageError::Io)?;
-        Ok(name)
+        Ok(())
     }
 
     pub(crate) fn read(&self, name: &str, max_bytes: usize) -> io::Result<Vec<u8>> {
@@ -65,7 +98,11 @@ pub(crate) fn mime_type(name: &str) -> Option<&'static str> {
     }
 }
 
-fn validate_image(data: &[u8]) -> Result<&'static str, ImageError> {
+fn image_name(data: &[u8], extension: &str) -> String {
+    format!("{:x}.{extension}", Sha256::digest(data))
+}
+
+fn decode_image(data: &[u8]) -> Result<(DynamicImage, ImageFormat, &'static str), ImageError> {
     let (format, extension) = match image::guess_format(data) {
         Ok(ImageFormat::Png) => (ImageFormat::Png, "png"),
         Ok(ImageFormat::Jpeg) => (ImageFormat::Jpeg, "jpg"),
@@ -84,8 +121,8 @@ fn validate_image(data: &[u8]) -> Result<&'static str, ImageError> {
     limits.max_image_height = Some(MAX_DIMENSION);
     limits.max_alloc = Some(96 * 1024 * 1024);
     reader.limits(limits);
-    reader.decode().map_err(|_| ImageError::Invalid)?;
-    Ok(extension)
+    let image = reader.decode().map_err(|_| ImageError::Invalid)?;
+    Ok((image, format, extension))
 }
 
 #[cfg(test)]

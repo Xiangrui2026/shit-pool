@@ -1,3 +1,5 @@
+pub(crate) mod contribution_latex;
+pub(crate) mod contributions;
 mod rating;
 mod repository;
 mod solutions;
@@ -8,7 +10,7 @@ pub(crate) use repository::{
     update,
 };
 pub(crate) use solutions::{
-    NewSolution, SolutionPatch, add_solution, delete_solution, update_solution,
+    NewSolution, SolutionPatch, add_solution, delete_solution, lock_question, update_solution,
 };
 
 use serde::{Deserialize, Serialize};
@@ -76,6 +78,8 @@ pub(crate) struct Solution {
     pub title: String,
     pub body: String,
     pub is_default: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contributor: Option<String>,
 }
 
 #[derive(Deserialize, Serialize, sqlx::FromRow)]

@@ -38,15 +38,8 @@
       <app-latex-content [source]="item.stem" />
     </section>
 
-    <section class="content" aria-labelledby="question-answer-title">
-      <h2 id="question-answer-title">解答 @if (solutions().length > 1) { <small>{{ solutions().length }} 种</small> }</h2>
-      @for (solution of solutions(); track solution.id) {
-        <div class="solution">
-          <h3>{{ solution.title }} @if (solution.is_default && solutions().length > 1) { <span>默认</span> }</h3>
-          <app-latex-content [source]="solution.body" />
-        </div>
-      } @empty { <p class="muted">暂未录入解答。</p> }
-    </section>
+    <app-question-solutions class="content" [questionId]="item.id" [solutions]="solutions()"
+      [refreshFailed]="status() === 'error'" (changed)="load(item.id, true)" />
 
     @if (item.notes) {
       <section class="content" aria-labelledby="question-notes-title">

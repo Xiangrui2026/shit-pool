@@ -225,6 +225,39 @@ jobs:
           owner_request --request DELETE "$managed_url/solutions/$first_solution"
           owner_request "$managed_url" | jq -e '.solutions | length == 1'
 
+          phase="publish, export, and moderate a member-contributed solution"
+          contributions_url="$base/api/me/questions/$managed/contributions"
+          moderation_url="$base/api/admin/contributions"
+          public_question="$base/api/questions/$managed"
+          attachment=0123456789abcdef0123456789abcdef
+          printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMITdsNAAKKAXcM7H+jAAAAAElFTkSuQmCC' | base64 --decode > "$RUNNER_TEMP/contribution.png"
+          markdown="$(printf '**Proof** $x+1=2$\n\n![Diagram](contribution-image:%s)' "$attachment")"
+          test "$(http_code --form-string "markdown=$markdown" "$contributions_url")" = 401
+          contributed="$(curl --fail --silent --show-error --cookie "$other_cookie" --header "Origin: $base" \
+            --form-string 'title=Alternate proof' --form-string "markdown=$markdown" \
+            --form "image-$attachment=@$RUNNER_TEMP/contribution.png;type=image/png" "$contributions_url" | jq -er '.id')"
+          contributed_url="$contributions_url/$contributed"
+          body="$(curl --fail --silent --show-error "$public_question" | jq -er --argjson id "$contributed" \
+            '.solutions[] | select(.id == $id and .contributor == "other" and (.is_default | not)) | .body')"
+          grep -Fq '\textbf{Proof} \(x+1=2\)' <<< "$body"
+          picture="$(grep -Eo 'images/[0-9a-f]{64}\.png' <<< "$body")"
+          curl --fail --silent --show-error "$base/api/$picture" --output "$RUNNER_TEMP/contributed.png"
+          test "$(od -An -N8 -tx1 "$RUNNER_TEMP/contributed.png" | tr -d ' \n')" = '89504e470d0a1a0a'
+          curl --fail --silent --show-error "$public_question/export" --output "$RUNNER_TEMP/contributed.zip"
+          unzip -Z1 "$RUNNER_TEMP/contributed.zip" | grep -Fx "$picture"
+          curl --fail --silent --show-error --cookie "$other_cookie" "$contributions_url" | jq -e --argjson id "$contributed" '. == [$id]'
+          owner_request "$contributions_url" | jq -e '. == []'
+          test "$(http_code --cookie "$cookie" --header "Origin: $base" --request DELETE "$contributed_url")" = 404
+          test "$(http_code --cookie "$other_cookie" "$moderation_url")" = 403
+          owner_request "$moderation_url" | jq -e --argjson id "$contributed" --argjson question "$managed" \
+            '.items[0] | .id == $id and .question_id == $question and .contributor == "other"'
+          test "$(http_code --cookie "$other_cookie" --header "Origin: $base" --request DELETE "$contributed_url")" = 204
+          moderated="$(curl --fail --silent --show-error --cookie "$other_cookie" --header "Origin: $base" \
+            --form-string 'markdown=A second contribution.' "$contributions_url" | jq -er '.id')"
+          owner_request --request DELETE "$managed_url/solutions/$moderated"
+          owner_request "$moderation_url" | jq -e '.items == []'
+          curl --fail --silent --show-error "$public_question" | jq -e --argjson id "$second_solution" '.solutions | length == 1 and .[0].id == $id'
+
           phase="issue and revoke a CLI access token"
           tokens_url="$base/api/me/access-tokens"
           test "$(http_code "$tokens_url")" = 401

@@ -121,6 +121,7 @@ mod tests {
                 title: "默认解法".into(),
                 body: answer,
                 is_default: true,
+                contributor: None,
             }]),
         }
     }

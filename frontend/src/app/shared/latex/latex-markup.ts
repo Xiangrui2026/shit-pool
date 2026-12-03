@@ -15,13 +15,16 @@ const textSymbols: Record<string, string> = {
   '\\ldots': '…', '\\AA': 'Å',
   '~': '\u00a0',
 };
+const textSymbolGroups: Record<string, string> = {
+  '\\textbackslash': '\\', '\\textasciitilde': '~', '\\textasciicircum': '^',
+};
 const layoutOnly = new Set([
   '\\noindent', '\\medskip', '\\smallskip', '\\bigskip', '\\small', '\\centering',
   '\\begingroup', '\\endgroup', '\\sloppy', '\\allowbreak',
 ]);
 const environments = new Set([
   'center', 'minipage', 'tabular', 'equation', 'equation*', 'align', 'align*',
-  'gather', 'gather*', 'verbatim', 'verbatim*', 'tikzpicture',
+  'gather', 'gather*', 'verbatim', 'verbatim*', 'tikzpicture', 'quote', 'itemize', 'enumerate',
 ]);
 
 export function appendLatexMarkup(host: HTMLElement, source: string): void {
@@ -105,6 +108,10 @@ function renderToken(host: HTMLElement, source: string, token: string, end: numb
 
   const group = readGroup(source, token === '\\shortstack' ? readGroup(source, end, '[', ']')?.end ?? end : end);
   if (group) {
+    if (!group.value && textSymbolGroups[token]) {
+      appendText(host, textSymbolGroups[token]);
+      return group.end;
+    }
     if (token === '\\ce' || token === '\\pu') {
       const expression = source.slice(start, group.end);
       appendMath(host, expression, false, expression);
@@ -144,8 +151,10 @@ function renderEnvironment(
 
   if (name === 'tabular') {
     appendLatexTable(host, body.value, argument?.value ?? '', (cell, value) => appendContent(cell, value, depth + 1));
-  } else if (name === 'center' || name === 'minipage') {
-    const container = host.ownerDocument.createElement('div');
+  } else if (name === 'itemize' || name === 'enumerate') {
+    appendList(host, body.value, name === 'enumerate', depth + 1);
+  } else if (name === 'center' || name === 'minipage' || name === 'quote') {
+    const container = host.ownerDocument.createElement(name === 'quote' ? 'blockquote' : 'div');
     container.className = 'latex-' + name;
     if (name === 'minipage' && argument) setRelativeWidth(container, argument.value);
     appendContent(container, body.value.trim(), depth + 1);
@@ -157,6 +166,34 @@ function renderEnvironment(
     appendMath(host, name.startsWith('equation') ? body.value : raw, true, raw);
   }
   return body.end;
+}
+
+function appendList(host: HTMLElement, source: string, ordered: boolean, depth: number): void {
+  const document = host.ownerDocument;
+  const list = ordered ? document.createElement('ol') : document.createElement('ul');
+  if (list instanceof HTMLOListElement) {
+    const initial = source.match(/^\s*\\setcounter\{enum(?:i{1,3}|iv)\}\{(\d{1,4})\}/);
+    if (initial) list.start = Number(initial[1]) + 1;
+  }
+
+  const tokens = /\\(?:(begin|end)\s*\{(?:itemize|enumerate)\}|item(?![a-zA-Z*]))/g;
+  let nested = 0;
+  let offset: number | undefined;
+  const appendItem = (end: number) => {
+    if (offset === undefined) return;
+    const item = document.createElement('li');
+    appendContent(item, source.slice(offset, end).trim(), depth);
+    list.append(item);
+  };
+  for (let token = tokens.exec(source); token; token = tokens.exec(source)) {
+    if (token[1]) nested += token[1] === 'begin' ? 1 : -1;
+    else if (nested === 0) {
+      appendItem(token.index);
+      offset = tokens.lastIndex;
+    }
+  }
+  appendItem(source.length);
+  host.append(list);
 }
 
 function appendCode(host: HTMLElement, value: string, tikz: boolean): void {

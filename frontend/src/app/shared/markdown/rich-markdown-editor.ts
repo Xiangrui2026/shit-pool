@@ -9,6 +9,8 @@ import { Crepe } from '@milkdown/crepe';
 export class RichMarkdownEditor {
   readonly value = model('');
   readonly disabled = input(false);
+  readonly label = input('帖子正文');
+  readonly imageUpload = input<(file: File) => Promise<string>>();
   readonly failed = output<void>();
   private readonly mount = viewChild.required<ElementRef<HTMLElement>>('mount');
   private readonly lifecycle = inject(DestroyRef);
@@ -34,14 +36,26 @@ export class RichMarkdownEditor {
   private async create(): Promise<void> {
     const root = this.mount().nativeElement;
     this.initialSource = this.value();
+    const upload = this.imageUpload();
     const editor = new Crepe({
       root,
       defaultValue: this.initialSource,
       features: {
-        [Crepe.Feature.ImageBlock]: false,
+        [Crepe.Feature.ImageBlock]: !!upload,
         [Crepe.Feature.BlockEdit]: false,
         [Crepe.Feature.TopBar]: true,
       },
+      featureConfigs: upload ? {
+        [Crepe.Feature.ImageBlock]: {
+          onUpload: upload,
+          inlineUploadButton: '选择图片',
+          blockUploadButton: '选择图片',
+          blockCaptionPlaceholderText: '图片说明',
+          inlineUploadPlaceholderText: '请从本机选择图片',
+          blockUploadPlaceholderText: '请从本机选择图片',
+          proxyDomURL: (url) => url.startsWith('blob:') ? url : '',
+        },
+      } : undefined,
     });
     editor.on((listeners) => listeners.markdownUpdated((_, markdown) => {
       if (this.editor() === editor && !this.lifecycle.destroyed) this.value.set(this.sourceFor(markdown));
@@ -53,7 +67,7 @@ export class RichMarkdownEditor {
         return;
       }
       const content = root.querySelector<HTMLElement>('.ProseMirror');
-      content?.setAttribute('aria-label', '帖子正文');
+      content?.setAttribute('aria-label', this.label());
       content?.setAttribute('role', 'textbox');
       content?.setAttribute('aria-multiline', 'true');
       this.initialSerialization = editor.getMarkdown();

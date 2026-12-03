@@ -1,0 +1,40 @@
+<header class="forum-header"><h2>贡献解答</h2></header>
+<section class="forum-panel admin-panel" aria-label="最新贡献解答">
+  @if (error(); as message) {
+    <p class="forum-error admin-error" role="alert">{{ message }}</p>
+    <div class="forum-actions"><button type="button" [disabled]="loading() || deleting()" (click)="load(page())">刷新列表</button></div>
+  }
+  @if (loading()) {
+    <p class="forum-muted" role="status">正在读取贡献解答…</p>
+  } @else {
+    @for (row of rows(); track row.id) {
+      <article class="moderation-row">
+        <div class="admin-row">
+          <div class="row-content">
+            <h3>{{ row.title }}</h3>
+            <p class="forum-muted">{{ row.contributor }} · {{ row.contributed_at_ms | date:'yyyy-MM-dd HH:mm' }}</p>
+            <a class="question-link" [routerLink]="['/questions', row.question_id]">题目 #{{ row.question_id }} · {{ row.source }}</a>
+          </div>
+          <div class="forum-actions">
+            <button type="button" [attr.aria-expanded]="inspected() === row.id" (click)="inspected.set(inspected() === row.id ? null : row.id)">
+              {{ inspected() === row.id ? '收起' : '查看解答' }}
+            </button>
+            <button type="button" class="delete-action" [disabled]="deleting()" (click)="remove(row)">删除</button>
+          </div>
+        </div>
+        @if (inspected() === row.id) {
+          <div class="detail-preview"><app-latex-content [source]="row.body" /></div>
+        }
+      </article>
+    } @empty {
+      @if (!error()) { <p class="forum-muted">还没有用户贡献解答。</p> }
+    }
+    @if (page() > 1 || hasNext()) {
+      <nav class="forum-pagination" aria-label="贡献解答分页">
+        <button type="button" [disabled]="page() === 1 || deleting()" (click)="load(page() - 1)">上一页</button>
+        <span>第 {{ page() }} 页</span>
+        <button type="button" [disabled]="!hasNext() || deleting()" (click)="load(page() + 1)">下一页</button>
+      </nav>
+    }
+  }
+</section>

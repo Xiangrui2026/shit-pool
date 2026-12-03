@@ -38,17 +38,21 @@ pub(super) async fn upload(
     let name = tokio::task::spawn_blocking(move || state.images.save(&data))
         .await
         .map_err(|_| ApiError::image_storage())?
-        .map_err(|error| match error {
-            ImageError::Unsupported => {
-                ApiError::new(StatusCode::UNSUPPORTED_MEDIA_TYPE, "unsupported_image")
-            }
-            ImageError::Invalid => ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, "invalid_image"),
-            ImageError::TooLarge => ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "image_too_large"),
-            ImageError::Io => ApiError::image_storage(),
-        })?;
+        .map_err(map_image_error)?;
     let path = format!("images/{name}");
     let tex = format!(r"\includegraphics{{{path}}}");
     Ok((StatusCode::CREATED, Json(UploadedImage { name, path, tex })))
+}
+
+pub(super) fn map_image_error(error: ImageError) -> ApiError {
+    match error {
+        ImageError::Unsupported => {
+            ApiError::new(StatusCode::UNSUPPORTED_MEDIA_TYPE, "unsupported_image")
+        }
+        ImageError::Invalid => ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, "invalid_image"),
+        ImageError::TooLarge => ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "image_too_large"),
+        ImageError::Io => ApiError::image_storage(),
+    }
 }
 
 pub(super) async fn get(

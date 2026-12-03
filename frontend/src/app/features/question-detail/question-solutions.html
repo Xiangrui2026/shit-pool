@@ -1,0 +1,42 @@
+<section aria-labelledby="question-answer-title">
+  <div class="heading">
+    <h2 id="question-answer-title">解答 @if (solutions().length > 1) { <small>{{ solutions().length }} 种</small> }</h2>
+    @if (auth.state() === 'signed-in' && !editor()) {
+      <button type="button" class="action primary" (click)="openEditor()">贡献解答</button>
+    } @else if (auth.state() === 'signed-out') {
+      <a class="action" [href]="auth.entry('login', '/questions/' + questionId() + '#question-answer-title')">登录后贡献解答</a>
+    }
+  </div>
+
+  @if (editor() && auth.state() === 'signed-in') {
+    @defer (on immediate) {
+      <app-contribution-editor [questionId]="questionId()" (cancelled)="editor.set(false)" (published)="published()" />
+    } @placeholder { <p class="muted" role="status">正在打开解答编辑器…</p> }
+      @error { <p class="error">暂时无法加载编辑器。请刷新页面后重试。</p> }
+  }
+  @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  @if (refreshFailed()) { <p class="error" role="alert">暂时无法刷新解答。 <button class="action" type="button" (click)="refresh()">重试</button></p> }
+
+  @for (solution of solutions(); track solution.id) {
+    <article class="solution">
+      <div class="heading solution-heading">
+        <div>
+          <h3>{{ solution.title }} @if (solution.is_default && solutions().length > 1) { <span>默认</span> }</h3>
+          @if (solution.contributor) { <p class="muted">贡献者 · {{ solution.contributor }}</p> }
+        </div>
+        @if (owning().has(solution.id)) {
+          <div class="tools">
+            @if (confirming() === solution.id) {
+              <button type="button" class="action danger" [disabled]="removing()" (click)="remove(solution.id)">确认删除</button>
+              <button type="button" class="action" [disabled]="removing()" (click)="confirming.set(null)">取消</button>
+            } @else {
+              <button type="button" class="action danger" [disabled]="removing()" (click)="confirming.set(solution.id)">删除我的解答</button>
+            }
+          </div>
+        }
+      </div>
+      <app-latex-content [source]="solution.body" />
+    </article>
+  } @empty { <p class="muted">暂未录入解答。</p> }
+</section>

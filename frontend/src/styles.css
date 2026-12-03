@@ -19,6 +19,8 @@ svg { display: block; }
 app-latex-content .latex-image { display: block; max-width: 100%; height: auto; margin: .6em auto; }
 app-latex-content .katex-display { overflow-x: auto; overflow-y: hidden; padding: .15em 0; }
 app-latex-content .latex-center { text-align: center; }
+app-latex-content :is(ol, ul) { margin-block: .45em; padding-inline-start: 1.6em; }
+app-latex-content .latex-quote { margin: .5em 0; padding: .35em .85em; border-inline-start: 3px solid var(--line); }
 app-latex-content .latex-minipage { display: inline-block; max-width: 100%; vertical-align: top; }
 app-latex-content .latex-table-scroll { display: block; max-width: 100%; overflow-x: auto; margin: .6em 0; }
 app-latex-content table { width: max-content; max-width: 100%; margin-inline: auto; border-collapse: collapse; text-align: left; }

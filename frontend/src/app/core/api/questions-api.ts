@@ -43,6 +43,7 @@ export interface Solution {
   title: string;
   body: string;
   is_default: boolean;
+  contributor?: string;
 }
 
 export interface QuestionDetails extends Question {

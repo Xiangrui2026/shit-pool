@@ -1,0 +1,4 @@
+.moderation-row:first-of-type { border-top: 0; }
+.question-link { display: inline-block; margin-top: 4px; color: var(--accent); font-size: 14px; }
+.forum-actions .delete-action { color: #a32945; border-color: #ecd2dc; background: #fff8fa; }
+.detail-preview { min-width: 0; }

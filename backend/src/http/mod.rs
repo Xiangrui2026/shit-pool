@@ -1,5 +1,6 @@
 mod access_tokens;
 mod auth;
+mod contributions;
 mod error;
 mod export;
 mod favorites;
@@ -113,6 +114,7 @@ pub(crate) fn router(
         .merge(forum::public_routes())
         .merge(
             questions::browser_admin_routes()
+                .merge(contributions::admin_routes())
                 .merge(forum::admin_routes())
                 .route_layer(middleware::from_fn_with_state(
                     state.clone(),
@@ -121,6 +123,7 @@ pub(crate) fn router(
         )
         .merge(
             favorites::routes()
+                .merge(contributions::member_routes())
                 .merge(access_tokens::routes())
                 .merge(forum::member_routes())
                 .merge(questions::personal_routes())

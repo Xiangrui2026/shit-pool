@@ -177,7 +177,7 @@ pub(super) async fn write_legacy_answer(
     Ok(())
 }
 
-async fn lock_question(
+pub(crate) async fn lock_question(
     transaction: &mut Transaction<'_, Postgres>,
     id: i32,
 ) -> Result<bool, sqlx::Error> {
