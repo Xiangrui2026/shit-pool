@@ -38,7 +38,11 @@
     @else {
       @for (post of rows(); track post.id) {
         <article class="forum-panel post-row">
-          <p class="forum-muted"><span class="forum-chip">{{ post.board }}</span> {{ post.author }} · {{ post.active_at_ms | date:'MM-dd HH:mm' }}</p>
+          <div class="forum-author">
+            <app-user-avatar [source]="'/api/forum/posts/' + post.id + '/avatar'" [size]="28" />
+            <p class="forum-muted"><strong>{{ post.author }}</strong> · {{ post.active_at_ms | date:'MM-dd HH:mm' }}</p>
+            <span class="forum-chip">{{ post.board }}</span>
+          </div>
           <h2><a [routerLink]="['/forum/posts', post.id]">{{ post.title }}</a></h2>
           <p class="excerpt">{{ post.excerpt }}</p>
           <div class="forum-actions">

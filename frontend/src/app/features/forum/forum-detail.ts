@@ -7,10 +7,11 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ForumApi, ForumPost, ForumReply, forumError, forumId } from '../../core/api/forum-api';
 import { SiteAuth } from '../../core/api/site-auth';
 import { MarkdownContent } from '../../shared/markdown/markdown-content';
+import { UserAvatar } from '../../shared/user-avatar/user-avatar';
 import { QuestionDetail } from '../question-search/question-detail';
 
 @Component({
-  imports: [DatePipe, RouterLink, MarkdownContent, QuestionDetail],
+  imports: [DatePipe, RouterLink, MarkdownContent, QuestionDetail, UserAvatar],
   templateUrl: './forum-detail.html',
   styleUrls: ['./forum.css', './forum-detail.css'],
 })

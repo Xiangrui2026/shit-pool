@@ -34,7 +34,13 @@ pub(super) async fn avatar(
     let Some(directory) = provider(&state)?.directory.as_ref() else {
         return Ok(StatusCode::NO_CONTENT.into_response());
     };
-    match directory.avatar(&account).await {
+    avatar_response(directory.avatar(&account.issuer, &account.subject).await)
+}
+
+pub(super) fn avatar_response(
+    image: Result<Option<axum::body::Bytes>, ()>,
+) -> Result<Response, ApiError> {
+    match image {
         Ok(Some(png)) => Ok((
             [
                 (header::CONTENT_TYPE, "image/png"),

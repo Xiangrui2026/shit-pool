@@ -18,14 +18,7 @@
         @case ('signed-in') {
           <details class="account-menu" #accountMenu (toggle)="checkAdmin($event)">
             <summary class="account-trigger">
-              <span class="account-avatar" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-                  <circle cx="12" cy="8" r="3.25" />
-                  <path d="M5.5 19v-1.25A4.75 4.75 0 0 1 10.25 13h3.5a4.75 4.75 0 0 1 4.75 4.75V19" />
-                </svg>
-                <img src="/api/auth/avatar" alt="" width="27" height="27" [hidden]="!avatarReady()"
-                  (load)="avatarReady.set(true)" (error)="avatarReady.set(false)" />
-              </span>
+              <app-user-avatar class="account-avatar" source="/api/auth/avatar" [size]="27" [lazy]="false" />
               <span class="account-name" dir="auto">{{ auth.username() || '我的账号' }}</span>
               <span class="account-chevron" aria-hidden="true"></span>
             </summary>
@@ -36,6 +29,7 @@
               </div>
               <a routerLink="/compose" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="dismissAccount()">组卷</a>
               <a routerLink="/favorites" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="dismissAccount()">收藏</a>
+              <a routerLink="/access-tokens" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="dismissAccount()">访问令牌</a>
               <a [href]="auth.profileUrl" target="_blank" rel="noopener noreferrer" (click)="dismissAccount()">修改个人资料 <span aria-hidden="true">↗</span></a>
               @if (adminAllowed()) { <a routerLink="/admin" (click)="dismissAccount()">管理后台</a> }
               <button type="button" [disabled]="loggingOut()" (click)="logout()">{{ loggingOut() ? '退出中…' : '退出登录' }}</button>

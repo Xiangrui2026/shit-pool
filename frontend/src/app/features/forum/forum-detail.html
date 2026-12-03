@@ -7,7 +7,10 @@
   @else if (post(); as item) {
     <article class="forum-panel thread-post">
       <h1>{{ item.title }}</h1>
-      <p class="forum-muted">{{ item.author }} · {{ item.created_at_ms | date:'yyyy-MM-dd HH:mm' }}</p>
+      <div class="forum-author">
+        <app-user-avatar [source]="'/api/forum/posts/' + item.id + '/avatar'" [size]="36" />
+        <p class="forum-muted"><strong>{{ item.author }}</strong> · {{ item.created_at_ms | date:'yyyy-MM-dd HH:mm' }}</p>
+      </div>
       <div class="forum-actions">
         @for (tag of item.tags; track tag) { <a class="forum-chip" routerLink="/forum" [queryParams]="{ tags: tag }">{{ tag }}</a> }
       </div>
@@ -45,7 +48,10 @@
       @if (repliesLoading()) { <p class="forum-muted" role="status">正在读取回复…</p> } @else {
         @for (reply of replies(); track reply.id) {
           <article class="forum-panel thread-reply">
-            <p class="forum-muted">{{ reply.author }} · {{ reply.created_at_ms | date:'yyyy-MM-dd HH:mm' }}</p>
+            <div class="forum-author">
+              <app-user-avatar [source]="'/api/forum/posts/' + item.id + '/replies/' + reply.id + '/avatar'" />
+              <p class="forum-muted"><strong>{{ reply.author }}</strong> · {{ reply.created_at_ms | date:'yyyy-MM-dd HH:mm' }}</p>
+            </div>
             <app-markdown-content [source]="reply.body" />
           </article>
         } @empty { <p class="forum-muted">还没有回复。</p> }

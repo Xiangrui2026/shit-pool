@@ -1,3 +1,4 @@
+mod access_tokens;
 mod config;
 mod db;
 mod favorites;

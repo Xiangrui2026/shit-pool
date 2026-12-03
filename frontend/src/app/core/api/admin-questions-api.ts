@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom, timeout } from 'rxjs';
 
-import { QuestionDetails, SearchPage } from './questions-api';
+import { QueryFilters, QuestionDetails, SearchPage, questionSearchParams } from './questions-api';
 
 export interface QuestionEdit {
   category: string;
@@ -28,8 +28,8 @@ export class AdminQuestionsApi {
     return firstValueFrom(this.http.get<void>('/api/admin/check').pipe(timeout(10000)));
   }
 
-  search(q: string, page: number): Promise<SearchPage> {
-    return firstValueFrom(this.http.get<SearchPage>(this.path, { params: { q, page } }).pipe(timeout(10000)));
+  search(filters: QueryFilters, page: number): Promise<SearchPage> {
+    return firstValueFrom(this.http.get<SearchPage>(this.path, { params: questionSearchParams(filters, page) }).pipe(timeout(10000)));
   }
 
   get(id: number): Promise<QuestionDetails> {

@@ -1,41 +1,98 @@
-use std::sync::Arc;
-
 use axum::{
     extract::{Request, State},
-    http::{StatusCode, header},
+    http::{HeaderMap, StatusCode, header},
     middleware::Next,
     response::{IntoResponse, Response},
 };
 use subtle::ConstantTimeEq;
 
-use super::error::ApiError;
+use super::{AppState, error::ApiError, site_auth};
+use crate::{access_tokens, identity::Account};
 
 pub(super) async fn require_admin(
-    State(admin_key): State<Option<Arc<str>>>,
+    State(state): State<AppState>,
     request: Request,
     next: Next,
-) -> Response {
-    let authorized = request
-        .headers()
+) -> Result<Response, ApiError> {
+    let Some(token) = bearer(request.headers()) else {
+        return Ok(unauthorized());
+    };
+    if legacy_key(&state, token) {
+        return Ok(next.run(request).await);
+    }
+    let Some(owner) = token_owner(&state, token).await? else {
+        return Ok(unauthorized());
+    };
+    let unavailable = || {
+        ApiError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "admin_authorization_unavailable",
+        )
+    };
+    let directory = state
+        .identity
+        .as_ref()
+        .and_then(|provider| provider.directory.as_ref())
+        .ok_or_else(unavailable)?;
+    if !directory
+        .admin_allowed(&owner)
+        .await
+        .map_err(|_| unavailable())?
+    {
+        return Err(ApiError::new(
+            StatusCode::FORBIDDEN,
+            "access_token_read_only",
+        ));
+    }
+    Ok(next.run(request).await)
+}
+
+pub(super) async fn optional_token(
+    State(state): State<AppState>,
+    request: Request,
+    next: Next,
+) -> Result<Response, ApiError> {
+    let Some(token) = bearer(request.headers()).filter(|key| access_tokens::is_access_token(key))
+    else {
+        return Ok(next.run(request).await);
+    };
+    if !legacy_key(&state, token) && token_owner(&state, token).await?.is_none() {
+        return Ok(unauthorized());
+    }
+    Ok(site_auth::uncached(next.run(request).await))
+}
+
+async fn token_owner(state: &AppState, token: &str) -> Result<Option<Account>, ApiError> {
+    let (Some(pool), Some(provider)) = (&state.database, &state.identity) else {
+        return Ok(None);
+    };
+    Ok(access_tokens::authenticate(pool, token)
+        .await?
+        .filter(|owner| provider.accepts(owner)))
+}
+
+fn legacy_key(state: &AppState, token: &str) -> bool {
+    state
+        .admin_key
+        .as_ref()
+        .is_some_and(|key| bool::from(token.as_bytes().ct_eq(key.as_bytes())))
+}
+
+fn bearer(headers: &HeaderMap) -> Option<&str> {
+    headers
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.split_once(' '))
-        .is_some_and(|(scheme, key)| {
-            scheme.eq_ignore_ascii_case("Bearer")
-                && admin_key
-                    .as_ref()
-                    .is_some_and(|expected| bool::from(key.as_bytes().ct_eq(expected.as_bytes())))
-        });
+        .filter(|(scheme, _)| scheme.eq_ignore_ascii_case("Bearer"))
+        .map(|(_, token)| token)
+}
 
-    if !authorized {
-        return (
-            [(header::WWW_AUTHENTICATE, "Bearer")],
-            ApiError::new(StatusCode::UNAUTHORIZED, "unauthorized"),
-        )
-            .into_response();
-    }
-
-    next.run(request).await
+fn unauthorized() -> Response {
+    (
+        [(header::WWW_AUTHENTICATE, "Bearer")],
+        ApiError::new(StatusCode::UNAUTHORIZED, "unauthorized"),
+    )
+        .into_response()
 }
 
 #[cfg(test)]

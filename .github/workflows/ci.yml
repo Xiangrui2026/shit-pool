@@ -225,6 +225,38 @@ jobs:
           owner_request --request DELETE "$managed_url/solutions/$first_solution"
           owner_request "$managed_url" | jq -e '.solutions | length == 1'
 
+          phase="issue and revoke a CLI access token"
+          tokens_url="$base/api/me/access-tokens"
+          test "$(http_code "$tokens_url")" = 401
+          member_issued="$(curl --fail --silent --show-error --cookie "$other_cookie" --header "Origin: $base" \
+            --header 'Content-Type: application/json' --data '{"name":"Read-only smoke test","days":7}' "$tokens_url")"
+          member_token="$(jq -er '.token | select(startswith("spat_"))' <<< "$member_issued")"
+          member_token_id="$(jq -er '.id' <<< "$member_issued")"
+          member_auth="Authorization: Bearer $member_token"
+          curl --fail --silent --show-error --header "$member_auth" "$base/api/questions/$managed" |
+            jq -e --argjson id "$managed" '.id == $id'
+          test "$(http_code --request PATCH --header "$member_auth" --header 'Content-Type: application/json' \
+            --data '{"notes":"Read-only token"}' "$base/api/questions/$managed")" = 403
+          test "$(http_code --request DELETE --cookie "$cookie" --header "Origin: $base" "$tokens_url/$member_token_id")" = 404
+          curl --fail --silent --show-error --request DELETE --cookie "$other_cookie" --header "Origin: $base" "$tokens_url/$member_token_id"
+          test "$(http_code --header "$member_auth" "$base/api/questions/$managed")" = 401
+          unset member_issued member_token member_auth
+          issued="$(owner_request --header 'Content-Type: application/json' --data '{"name":"Production smoke test","days":7}' "$tokens_url")"
+          cli_token="$(jq -er '.token | select(startswith("spat_"))' <<< "$issued")"
+          cli_token_id="$(jq -er '.id' <<< "$issued")"
+          owner_request "$tokens_url" | jq -e --argjson id "$cli_token_id" \
+            '.items[0] | .id == $id and .revoked == false and (has("token") | not)'
+          token_auth="Authorization: Bearer $cli_token"
+          test "$(http_code --header "$token_auth" "$tokens_url")" = 401
+          curl --fail --silent --show-error --request PATCH --header "$token_auth" \
+            --header 'Content-Type: application/json' --data '{"notes":"CLI token verified"}' "$base/api/questions/$managed" |
+            jq -e --argjson id "$managed" '.id == $id'
+          owner_request --request DELETE "$tokens_url/$cli_token_id"
+          test "$(http_code --header "$token_auth" "$base/api/questions/$managed")" = 401
+          test "$(http_code --request PATCH --header "$token_auth" --header 'Content-Type: application/json' \
+            --data '{"notes":"Revoked token"}' "$base/api/questions/$managed")" = 401
+          unset issued cli_token token_auth
+
           phase="verify forum associations, search and moderation"
           forum="$base/api/forum"
           post_admin="$base/api/admin/forum"
@@ -240,10 +272,14 @@ jobs:
             --data-urlencode 'tags=ci,smoke' --data-urlencode 'tag_match=all' | jq -e --argjson id "$post_id" '.items[0].id == $id'
           curl --fail --silent --show-error --cookie "$other_cookie" "$thread" |
             jq -e --argjson first "$id" --argjson second "$managed" '.can_edit and ([.questions[].id] == [$first,$second])'
-          owner_request --header 'Content-Type: application/json' --data '{"body":"Forum reply"}' "$thread/replies" | jq -e '.body == "Forum reply"'
+          reply_id="$(owner_request --header 'Content-Type: application/json' --data '{"body":"Forum reply"}' "$thread/replies" | jq -er 'select(.body == "Forum reply") | .id')"
+          test "$(http_code "$thread/avatar")" = 204
+          curl --fail --silent --show-error "$thread/replies/$reply_id/avatar" --output "$RUNNER_TEMP/reply-avatar.png"
+          cmp "$RUNNER_TEMP/avatar.png" "$RUNNER_TEMP/reply-avatar.png"
           test "$(http_code --cookie "$other_cookie" "$post_admin/posts")" = 403
           owner_request --request PATCH --header 'Content-Type: application/json' --data '{"hidden":true}' "$post_admin/posts/$post_id"
           test "$(http_code "$thread")" = 404
+          test "$(http_code "$thread/replies/$reply_id/avatar")" = 404
           owner_request "$post_admin/posts/$post_id" | jq -e '.body == "**Forum content**"'
           owner_request --request PATCH --header 'Content-Type: application/json' --data '{"hidden":false}' "$post_admin/posts/$post_id"
           owner_request --request DELETE "$managed_url"

@@ -1,0 +1,15 @@
+.token-panel { display: grid; gap: 10px; margin-bottom: 12px; }
+.token-panel .forum-header { margin: 0; }
+.token-panel h3 { margin: 0; }
+.token-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(95px, 130px) auto; align-items: end; gap: 8px; }
+.token-form label { display: grid; gap: 4px; font-size: 14px; }
+.token-issued { border-color: #d8c6f3; background: #fbf7ff; }
+.token-issued input { min-width: 0; flex: 1 1 220px; font-family: ui-monospace, monospace; }
+.row-content strong { padding-inline-end: 7px; }
+.row-content { overflow-wrap: anywhere; min-width: 0; }
+.admin-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding-block: 9px; border-top: 1px solid var(--line); }
+@container (max-width: 440px) {
+  .token-form { grid-template-columns: minmax(0, 1fr) auto; }
+  .token-form label:first-child { grid-column: 1 / -1; }
+}
+:host { display: block; max-width: 860px; margin-inline: auto; container-type: inline-size; }

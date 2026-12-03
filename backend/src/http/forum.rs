@@ -21,7 +21,45 @@ pub(super) fn public_routes() -> Router<AppState> {
         .route("/api/forum/tags", get(tags))
         .route("/api/forum/posts", get(posts))
         .route("/api/forum/posts/{id}", get(detail))
+        .route("/api/forum/posts/{id}/avatar", get(post_avatar))
         .route("/api/forum/posts/{id}/replies", get(replies))
+        .route(
+            "/api/forum/posts/{id}/replies/{reply}/avatar",
+            get(reply_avatar),
+        )
+}
+
+async fn post_avatar(
+    State(state): State<AppState>,
+    Path(id): Path<i32>,
+) -> Result<Response, ApiError> {
+    author_avatar(&state, id, None).await
+}
+
+async fn reply_avatar(
+    State(state): State<AppState>,
+    Path((id, reply)): Path<(i32, i32)>,
+) -> Result<Response, ApiError> {
+    author_avatar(&state, id, Some(reply)).await
+}
+
+async fn author_avatar(
+    state: &AppState,
+    post: i32,
+    reply: Option<i32>,
+) -> Result<Response, ApiError> {
+    let (issuer, subject) = forum::author(state.pool()?, post, reply)
+        .await?
+        .ok_or_else(missing)?;
+    let directory = state
+        .identity
+        .as_ref()
+        .and_then(|provider| provider.directory.as_ref());
+    let image = match directory {
+        Some(directory) => directory.forum_avatar(&issuer, &subject).await,
+        None => Ok(None),
+    };
+    Ok(site_auth::uncached(site_auth::avatar_response(image)?))
 }
 
 pub(super) fn member_routes() -> Router<AppState> {

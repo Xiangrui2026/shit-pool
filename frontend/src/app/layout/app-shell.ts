@@ -6,10 +6,11 @@ import { filter } from 'rxjs';
 import { SiteAuth } from '../core/api/site-auth';
 import { AdminQuestionsApi } from '../core/api/admin-questions-api';
 import { isLoginFailure, requireAccount } from '../core/api/require-account';
+import { UserAvatar } from '../shared/user-avatar/user-avatar';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, UserAvatar],
   templateUrl: './app-shell.html',
   styleUrl: './app-shell.css',
   host: {
@@ -21,7 +22,6 @@ export class AppShell {
   protected readonly auth = inject(SiteAuth);
   protected readonly loggingOut = signal(false);
   protected readonly logoutError = signal(false);
-  protected readonly avatarReady = signal(false);
   protected readonly adminAllowed = signal(false);
   private readonly admin = inject(AdminQuestionsApi);
   private checkingAdmin = false;
@@ -38,7 +38,6 @@ export class AppShell {
     void this.auth.check();
     effect(() => {
       if (this.auth.state() !== 'signed-in') {
-        this.avatarReady.set(false);
         this.adminAllowed.set(false);
       }
     });

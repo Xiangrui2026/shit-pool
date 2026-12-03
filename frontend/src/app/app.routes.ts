@@ -54,6 +54,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/favorites/favorites').then((module) => module.Favorites),
   },
   {
+    path: 'access-tokens',
+    title: '访问令牌 · SHIT-Pool 石库',
+    canActivate: [requireAccount],
+    loadComponent: () => import('./features/access-tokens/access-tokens').then((module) => module.AccessTokens),
+  },
+  {
     path: 'admin',
     title: '管理后台 · SHIT-Pool 石库',
     loadComponent: () => import('./features/admin/admin-layout').then((module) => module.AdminLayout),

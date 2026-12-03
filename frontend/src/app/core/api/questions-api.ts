@@ -68,6 +68,20 @@ export interface SearchPage {
   total: number;
 }
 
+export function defaultQuestionFilters(): QueryFilters {
+  return { keyword: '', category: null, tags: [], tagMatch: 'any' };
+}
+
+export function questionSearchParams(filters: QueryFilters, page: number): HttpParams {
+  let params = new HttpParams().set('page', page);
+  if (filters.keyword) params = params.set('q', filters.keyword);
+  if (filters.category !== null) params = params.set('category_id', filters.category);
+  if (filters.tags.length) {
+    params = params.set('tags', filters.tags.join(',')).set('tag_match', filters.tagMatch);
+  }
+  return params;
+}
+
 @Injectable({ providedIn: 'root' })
 export class QuestionsApi {
   private readonly http = inject(HttpClient);
@@ -115,12 +129,7 @@ export class QuestionsApi {
   }
 
   search(filters: QueryFilters, page: number): Promise<SearchPage> {
-    let params = new HttpParams().set('page', page);
-    if (filters.keyword) params = params.set('q', filters.keyword);
-    if (filters.category !== null) params = params.set('category_id', filters.category);
-    if (filters.tags.length) {
-      params = params.set('tags', filters.tags.join(',')).set('tag_match', filters.tagMatch);
-    }
+    const params = questionSearchParams(filters, page);
     return firstValueFrom(this.http.get<SearchPage>('/api/questions', { params }).pipe(timeout(6000)));
   }
 }

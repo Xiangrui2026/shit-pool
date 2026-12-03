@@ -5,10 +5,11 @@ import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 
 import { ForumApi, ForumBoard, ForumFilters, ForumPostRow, forumId } from '../../core/api/forum-api';
 import { Tag } from '../../core/api/questions-api';
+import { UserAvatar } from '../../shared/user-avatar/user-avatar';
 import { TagFilter } from '../question-search/tag-filter';
 
 @Component({
-  imports: [RouterLink, DatePipe, TagFilter],
+  imports: [RouterLink, DatePipe, TagFilter, UserAvatar],
   templateUrl: './forum-list.html',
   styleUrls: ['./forum.css', './forum-list.css'],
 })

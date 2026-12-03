@@ -1,0 +1,62 @@
+<header class="forum-header"><h1>访问令牌</h1></header>
+@if (auth.state() === 'unavailable') {
+  <button type="button" (click)="auth.check()">重试登录服务</button>
+} @else if (auth.state() === 'signed-in') {
+<section class="forum-panel token-panel" aria-label="申请访问令牌">
+  <h3>申请 CLI 访问令牌</h3>
+  <form class="token-form" (submit)="issue($event, name, duration)">
+    <label>名称<input #name maxlength="80" required placeholder="例如，本机 CLI" /></label>
+    <label>有效期<select #duration><option value="7">7 天</option><option value="30" selected>30 天</option><option value="90">90 天</option></select></label>
+    <button class="forum-primary" type="submit" [disabled]="busy() || issued() !== null">签发令牌</button>
+  </form>
+  <p class="forum-muted">将令牌注入 CLI 的 <code>SHIT_POOL_API_KEY</code> 环境变量即可查询题库。写操作需要题库管理员权限。</p>
+</section>
+
+@if (issued(); as token) {
+  <section class="forum-panel token-panel token-issued" aria-label="新签发的访问令牌">
+    <h3>{{ token.name }}</h3>
+    <p>令牌只显示这一次。请复制后再关闭。</p>
+    <div class="forum-actions">
+      <input #secret readonly [value]="token.token" aria-label="新签发的访问令牌" spellcheck="false" autocomplete="off" />
+      <button type="button" (click)="copy(secret)">复制令牌</button>
+      <button type="button" (click)="issued.set(null); copyStatus.set('')">关闭</button>
+    </div>
+    @if (copyStatus()) { <p class="forum-muted" role="status">{{ copyStatus() }}</p> }
+  </section>
+}
+
+@if (error()) { <p class="forum-error" role="alert">{{ error() }}</p> }
+<section class="forum-panel token-panel" aria-label="我的访问令牌">
+  <div class="forum-header"><h3>我的访问令牌</h3><button type="button" [disabled]="busy() || loading()" (click)="load(page())">刷新</button></div>
+  @if (loading()) {
+    <p class="forum-muted" role="status">正在读取令牌…</p>
+  } @else {
+    @for (token of tokens(); track token.id) {
+      <article class="admin-row">
+        <div class="row-content">
+          <strong>{{ token.name }}</strong>
+          <span class="forum-chip">{{ token.revoked ? '已撤销' : token.expired ? '已过期' : '有效' }}</span>
+          <p class="forum-muted">签发于 {{ token.created_at_ms | date:'yyyy-MM-dd HH:mm' }} · 到期于 {{ token.expires_at_ms | date:'yyyy-MM-dd HH:mm' }}</p>
+        </div>
+        @if (!token.revoked && !token.expired) {
+          <div class="forum-actions">
+            @if (pendingRevoke() === token.id) {
+              <button type="button" [disabled]="busy()" class="forum-error" (click)="revoke(token.id)">确认撤销</button>
+              <button type="button" [disabled]="busy()" (click)="pendingRevoke.set(null)">取消</button>
+            } @else { <button type="button" [disabled]="busy()" (click)="pendingRevoke.set(token.id)">撤销</button> }
+          </div>
+        }
+      </article>
+    } @empty {
+      @if (!error()) { <p class="forum-muted">暂无访问令牌。</p> }
+    }
+    @if (page() > 1 || hasNext()) {
+      <nav class="forum-pagination" aria-label="访问令牌分页">
+        <button type="button" [disabled]="busy() || page() === 1" (click)="load(page()-1)">上一页</button>
+        <span>第 {{ page() }} 页</span>
+        <button type="button" [disabled]="busy() || !hasNext()" (click)="load(page()+1)">下一页</button>
+      </nav>
+    }
+  }
+</section>
+}

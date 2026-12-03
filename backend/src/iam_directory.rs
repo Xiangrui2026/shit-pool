@@ -1,8 +1,13 @@
-use std::time::{Duration, Instant};
+use std::{
+    collections::HashMap,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
+use axum::body::Bytes;
 use openidconnect::reqwest::{Client, Response, StatusCode, Url};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, OnceCell};
 
 use crate::identity::Account;
 
@@ -10,6 +15,8 @@ const CLIENT: &str = "shiku-authz-check";
 const ATTRIBUTE: &str = "shitpool_admin";
 const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 const MAX_AVATAR_BYTES: usize = 512 * 1024;
+const FORUM_AVATAR_TTL: Duration = Duration::from_secs(120);
+const FORUM_AVATAR_LIMIT: usize = 24;
 
 pub(crate) struct IamDirectory {
     secret: String,
@@ -17,6 +24,12 @@ pub(crate) struct IamDirectory {
     authority: Url,
     http: Client,
     cached: Mutex<Option<ServiceToken>>,
+    forum_avatars: Mutex<HashMap<(String, String), CachedAvatar>>,
+}
+
+struct CachedAvatar {
+    created: Instant,
+    image: Arc<OnceCell<Option<Bytes>>>,
 }
 
 struct ServiceToken {
@@ -57,20 +70,26 @@ impl IamDirectory {
                 .expect("validated OIDC issuer"),
             http,
             cached: Mutex::new(None),
+            forum_avatars: Mutex::new(HashMap::new()),
         }
     }
 
     pub(crate) async fn admin_allowed(&self, account: &Account) -> Result<bool, ()> {
         let response: Decision = json(
-            self.query("check-subject-attribute", account, Some(ATTRIBUTE))
-                .await?,
+            self.query(
+                "check-subject-attribute",
+                &account.issuer,
+                &account.subject,
+                Some(ATTRIBUTE),
+            )
+            .await?,
         )
         .await?;
         Ok(response.allowed)
     }
 
-    pub(crate) async fn avatar(&self, account: &Account) -> Result<Option<Vec<u8>>, ()> {
-        let response = self.query("subject-avatar", account, None).await?;
+    pub(crate) async fn avatar(&self, issuer: &str, subject: &str) -> Result<Option<Bytes>, ()> {
+        let response = self.query("subject-avatar", issuer, subject, None).await?;
         if response.status() == StatusCode::NO_CONTENT {
             return Ok(None);
         }
@@ -78,13 +97,51 @@ impl IamDirectory {
         if !png.starts_with(PNG_SIGNATURE) {
             return Err(());
         }
-        Ok(Some(png))
+        Ok(Some(Bytes::from(png)))
+    }
+
+    pub(crate) async fn forum_avatar(
+        &self,
+        issuer: &str,
+        subject: &str,
+    ) -> Result<Option<Bytes>, ()> {
+        let key = (issuer.to_owned(), subject.to_owned());
+        let image = {
+            let mut cache = self.forum_avatars.lock().await;
+            cache.retain(|_, entry| entry.created.elapsed() < FORUM_AVATAR_TTL);
+            if let Some(entry) = cache.get(&key) {
+                Arc::clone(&entry.image)
+            } else {
+                if cache.len() >= FORUM_AVATAR_LIMIT
+                    && let Some(oldest) = cache
+                        .iter()
+                        .min_by_key(|(_, entry)| entry.created)
+                        .map(|(key, _)| key.clone())
+                {
+                    cache.remove(&oldest);
+                }
+                let image = Arc::new(OnceCell::new());
+                cache.insert(
+                    key,
+                    CachedAvatar {
+                        created: Instant::now(),
+                        image: Arc::clone(&image),
+                    },
+                );
+                image
+            }
+        };
+        Ok(image
+            .get_or_try_init(|| self.avatar(issuer, subject))
+            .await?
+            .clone())
     }
 
     async fn query(
         &self,
         endpoint: &str,
-        account: &Account,
+        issuer: &str,
+        subject: &str,
         key: Option<&str>,
     ) -> Result<Response, ()> {
         #[derive(Serialize)]
@@ -95,10 +152,7 @@ impl IamDirectory {
         }
         let token = self.token().await?;
         let body = serde_json::to_vec(&Body {
-            subject: Subject {
-                issuer: &account.issuer,
-                subject: &account.subject,
-            },
+            subject: Subject { issuer, subject },
             key,
         })
         .map_err(|_| ())?;

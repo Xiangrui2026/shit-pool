@@ -1,0 +1,26 @@
+<div class="discovery">
+  <app-category-sidebar [categories]="categories()" [selected]="filters().category" [state]="categoryState()"
+    (changed)="filters().category !== $event && update({ category: $event })" (retry)="loadCategories()" />
+  <div class="query-column">
+    <section class="filter-panel" aria-label="检索条件">
+      <div class="filter-heading">
+        <h2>检索条件</h2>
+        <button class="text-button" type="button" [disabled]="!canReset()" (click)="reset()">重置条件</button>
+      </div>
+      <form class="search" role="search" (submit)="submit($event)">
+        <label class="keyword">
+          <span class="field-label">关键词 <small>{{ allowId() ? '题干 / 来源 / 题目 ID' : '题干 / 来源' }}</small></span>
+          <span class="input-wrap">
+            <svg aria-hidden="true"><use href="icons.svg#search" /></svg>
+            <input #keyword type="search" maxlength="120" [value]="draft()" (input)="draft.set(keyword.value)"
+              [placeholder]="allowId() ? '输入题干、来源或题目 ID' : '输入题干片段或题目来源'" />
+          </span>
+        </label>
+        <button class="primary" type="submit">检索</button>
+      </form>
+      <app-tag-filter [tags]="tags()" [selected]="filters().tags" [mode]="filters().tagMatch" [state]="tagState()"
+        (toggled)="toggleTag($event)" (modeChanged)="update({ tagMatch: $event })" (cleared)="update({ tags: [] })" (retry)="loadTags()" />
+    </section>
+    <ng-content />
+  </div>
+</div>

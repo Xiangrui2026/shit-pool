@@ -3,6 +3,28 @@ use sqlx::{PgPool, Postgres, Transaction};
 use super::{Error, Moderation, PostDetail, PostFilter, PostInput, PostSummary, Reply, Tag};
 use crate::identity::Account;
 
+pub(crate) async fn author(
+    pool: &PgPool,
+    post: i32,
+    reply: Option<i32>,
+) -> Result<Option<(String, String)>, sqlx::Error> {
+    const POST: &str = "SELECT p.author_issuer, p.author_subject
+                       FROM forum_posts p WHERE p.id = $1 AND NOT p.hidden AND p.deleted_at IS NULL";
+    const REPLY: &str = "SELECT r.author_issuer, r.author_subject
+                        FROM forum_replies r JOIN forum_posts p ON p.id = r.post_id
+                        WHERE p.id = $1 AND r.id = $2 AND NOT p.hidden AND p.deleted_at IS NULL";
+    match reply {
+        Some(reply) => {
+            sqlx::query_as(REPLY)
+                .bind(post)
+                .bind(reply)
+                .fetch_optional(pool)
+                .await
+        }
+        None => sqlx::query_as(POST).bind(post).fetch_optional(pool).await,
+    }
+}
+
 pub(crate) async fn posts(
     pool: &PgPool,
     filter: PostFilter,

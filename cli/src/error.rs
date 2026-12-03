@@ -77,6 +77,8 @@ impl CliError {
                     | "question_not_found"
                     | "solution_not_found"
                     | "unauthorized"
+                    | "access_token_read_only"
+                    | "admin_authorization_unavailable"
                     | "database_not_configured"
                     | "database_unavailable"
                     | "database_error"

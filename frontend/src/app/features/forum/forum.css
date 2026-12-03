@@ -8,6 +8,9 @@ h1 { font-size: clamp(24px, 5vw, 32px); line-height: 1.28; overflow-wrap: anywhe
 h2, h3 { font-size: 1.05rem; }
 .forum-panel { padding: clamp(12px, 3vw, 20px); border: 1px solid var(--line); border-radius: 12px; background: var(--surface); min-width: 0; }
 .forum-muted { font-size: 13px; color: var(--muted); }
+.forum-author { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.forum-author p { overflow-wrap: anywhere; min-width: 0; }
+.forum-author strong { color: #4a3d60; }
 .forum-error { color: #a33150; }
 .forum-primary, button, input, textarea, select {
   min-height: 40px; padding: 8px 11px; border: 1px solid #ddd3eb; border-radius: 8px;

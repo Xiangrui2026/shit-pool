@@ -1,3 +1,4 @@
+mod access_tokens;
 mod auth;
 mod error;
 mod export;
@@ -59,6 +60,7 @@ struct AppState {
     images: ImageStore,
     render: Option<Artifacts>,
     identity: Option<Arc<Provider>>,
+    admin_key: Option<Arc<str>>,
 }
 
 impl AppState {
@@ -76,7 +78,13 @@ pub(crate) fn router(
     admin_key: Option<String>,
     identity: Option<Provider>,
 ) -> Router {
-    let admin_key = admin_key.map(Arc::<str>::from);
+    let state = AppState {
+        database,
+        images,
+        render,
+        identity: identity.map(Arc::new),
+        admin_key: admin_key.map(Arc::<str>::from),
+    };
     let admin = questions::admin_routes()
         .into_iter()
         .chain(images::admin_routes())
@@ -84,23 +92,23 @@ pub(crate) fn router(
             router.route(
                 path,
                 methods.route_layer(middleware::from_fn_with_state(
-                    admin_key.clone(),
+                    state.clone(),
                     auth::require_admin,
                 )),
             )
         });
 
-    let state = AppState {
-        database,
-        images,
-        render,
-        identity: identity.map(Arc::new),
-    };
     Router::new()
         .route("/api/health", get(health::check))
-        .merge(questions::public_routes())
-        .merge(images::public_routes())
-        .route("/api/questions/{id}/export", get(export::download))
+        .merge(
+            questions::public_routes()
+                .merge(images::public_routes())
+                .route("/api/questions/{id}/export", get(export::download))
+                .route_layer(middleware::from_fn_with_state(
+                    state.clone(),
+                    auth::optional_token,
+                )),
+        )
         .merge(site_auth::routes())
         .merge(forum::public_routes())
         .merge(
@@ -113,6 +121,7 @@ pub(crate) fn router(
         )
         .merge(
             favorites::routes()
+                .merge(access_tokens::routes())
                 .merge(forum::member_routes())
                 .merge(questions::personal_routes())
                 .route("/api/auth/avatar", get(site_auth::avatar))

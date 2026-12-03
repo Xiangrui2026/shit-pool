@@ -15,6 +15,6 @@ button[aria-pressed='true'] .dot { background: #805cd5; border-color: #805cd5; }
 button[aria-pressed='true'] .count { background: #e9defd; color: #5633aa; }
 .message { margin: 10px 9px 4px; color: var(--muted); font-size: 12px; }
 .text-button { border: 0; padding: 0; background: none; color: var(--accent); cursor: pointer; text-decoration: underline; }
-@media (max-width: 580px) {
+@container (max-width: 585px) {
   .categories { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); max-height: 160px; }
 }

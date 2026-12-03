@@ -7,31 +7,7 @@
   <img class="hero-art" src="workspace-art.svg" width="455" height="290" alt="" />
 </section>
 
-<div class="discovery">
-  <app-category-sidebar [categories]="categories()" [selected]="filters().category" [state]="categoryState()"
-    (changed)="selectCategory($event)" (retry)="loadCategories()" />
-
-  <div class="query-column">
-    <section class="surface filter-panel" aria-labelledby="filter-title">
-      <div class="filter-heading">
-        <div><p class="overline">REFINE SEARCH</p><h2 id="filter-title">检索条件</h2></div>
-        <button class="text-button" type="button" [disabled]="!activeFilters() && !draft().length"
-          (click)="reset(keyword)">重置条件</button>
-      </div>
-      <form class="search" role="search" (submit)="submit($event, keyword.value)">
-        <label class="keyword">
-          <span class="field-label">关键词 <small>题干 / 来源</small></span>
-          <span class="input-wrap">
-            <svg aria-hidden="true"><use href="icons.svg#search" /></svg>
-            <input #keyword type="search" maxlength="120" placeholder="输入题干片段或题目来源" (input)="draft.set(keyword.value)" />
-          </span>
-        </label>
-        <button class="primary" type="submit">检索</button>
-      </form>
-      <app-tag-filter [tags]="tags()" [selected]="filters().tags" [mode]="filters().tagMatch" [state]="tagState()"
-        (toggled)="toggleTag($event)" (modeChanged)="setTagMatch($event)" (cleared)="clearTags()" (retry)="loadTags()" />
-    </section>
-
+<app-question-filters #controls [filters]="filters()" (changed)="apply($event)">
     <section class="results" aria-labelledby="results-title" [attr.aria-busy]="resultState() === 'loading'">
       <div class="section-heading">
         <div><p class="overline">SEARCH RESULTS</p><h2 id="results-title" #resultsHeading tabindex="-1">检索结果</h2></div>
@@ -44,7 +20,7 @@
 
       @if (filters().keyword || filters().category !== null || filters().tags.length) {
         <p class="criteria">
-          <span>{{ categoryLabel() }}</span>
+          <span>{{ controls.categoryLabel() }}</span>
           @if (filters().keyword) { <span>关键词：{{ filters().keyword }}</span> }
           @if (filters().tags.length) {
             <span>{{ filters().tags.length }} 个标签 · {{ filters().tagMatch === 'all' ? '全部匹配' : '任一匹配' }}</span>
@@ -107,6 +83,5 @@
         </nav>
       }
     </section>
-  </div>
-</div>
+</app-question-filters>
 <app-question-detail #detail />

@@ -1,34 +1,23 @@
 import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 
-import { Category, QueryFilters, Question, QuestionsApi, Tag, TagMatch } from '../../core/api/questions-api';
+import { QueryFilters, Question, QuestionsApi, defaultQuestionFilters } from '../../core/api/questions-api';
 import { LatexContent } from '../../shared/latex/latex-content';
 import { QuestionRating } from '../../shared/question-rating/question-rating';
 import { FavoritePicker } from '../favorites/favorite-picker';
-import { CategorySidebar } from './category-sidebar';
 import { QuestionDetail } from './question-detail';
-import { TagFilter } from './tag-filter';
+import { QuestionFilters } from './question-filters';
 
-type FilterState = 'loading' | 'ready' | 'error';
 type ResultState = 'loading' | 'ready' | 'error';
-
-function defaultFilters(): QueryFilters {
-  return { keyword: '', category: null, tags: [], tagMatch: 'any' };
-}
 
 @Component({
   selector: 'app-question-search',
-  imports: [CategorySidebar, TagFilter, LatexContent, QuestionDetail, QuestionRating, FavoritePicker],
+  imports: [QuestionFilters, LatexContent, QuestionDetail, QuestionRating, FavoritePicker],
   templateUrl: './question-search.html',
   styleUrl: './question-search.css',
 })
 export class QuestionSearch {
   private readonly api = inject(QuestionsApi);
-  protected readonly categories = signal<Category[]>([]);
-  protected readonly tags = signal<Tag[]>([]);
-  protected readonly categoryState = signal<FilterState>('loading');
-  protected readonly tagState = signal<FilterState>('loading');
-  protected readonly filters = signal(defaultFilters());
-  protected readonly draft = signal('');
+  protected readonly filters = signal(defaultQuestionFilters());
   protected readonly items = signal<Question[]>([]);
   protected readonly resultState = signal<ResultState>('loading');
   protected readonly page = signal(1);
@@ -41,71 +30,14 @@ export class QuestionSearch {
     return Array.from({ length: Math.min(count, 5) }, (_, index) => start + index);
   });
   private readonly resultsHeading = viewChild.required<ElementRef<HTMLElement>>('resultsHeading');
-  protected readonly categoryLabel = computed(() =>
-    this.categories().find((item) => item.id === this.filters().category)?.name ?? '全部分类',
-  );
-  protected readonly activeFilters = computed(() => {
-    const { keyword, category, tags, tagMatch } = this.filters();
-    return Boolean(keyword || category !== null || tags.length || tagMatch === 'all');
-  });
   private requestId = 0;
 
   constructor() {
-    void this.loadCategories();
-    void this.loadTags();
     void this.runSearch();
   }
 
-  protected async loadCategories(): Promise<void> {
-    this.categoryState.set('loading');
-    try {
-      this.categories.set(await this.api.categories());
-      this.categoryState.set('ready');
-    } catch {
-      this.categoryState.set('error');
-    }
-  }
-
-  protected async loadTags(): Promise<void> {
-    this.tagState.set('loading');
-    try {
-      this.tags.set(await this.api.tags());
-      this.tagState.set('ready');
-    } catch {
-      this.tagState.set('error');
-    }
-  }
-
-  protected submit(event: Event, keyword: string): void {
-    event.preventDefault();
-    this.apply({ keyword: keyword.trim() });
-  }
-
-  protected selectCategory(category: number | null): void {
-    if (this.filters().category !== category) this.apply({ category });
-  }
-
-  protected toggleTag(tag: string): void {
-    const selected = this.filters().tags;
-    this.apply({ tags: selected.includes(tag) ? selected.filter((value) => value !== tag) : [...selected, tag] });
-  }
-
-  protected setTagMatch(tagMatch: TagMatch): void {
-    if (this.filters().tags.length) {
-      this.apply({ tagMatch });
-    } else {
-      this.filters.update((filters) => ({ ...filters, tagMatch }));
-    }
-  }
-
-  protected clearTags(): void {
-    this.apply({ tags: [] });
-  }
-
-  protected reset(keyword: HTMLInputElement): void {
-    keyword.value = '';
-    this.draft.set('');
-    this.filters.set(defaultFilters());
+  protected apply(filters: QueryFilters): void {
+    this.filters.set(filters);
     void this.runSearch();
   }
 
@@ -116,11 +48,6 @@ export class QuestionSearch {
     heading.focus({ preventScroll: true });
     heading.scrollIntoView({ block: 'start', behavior: 'instant' });
     void this.runSearch(page);
-  }
-
-  private apply(changes: Partial<QueryFilters>): void {
-    this.filters.update((filters) => ({ ...filters, ...changes }));
-    void this.runSearch();
   }
 
   protected async runSearch(page = 1): Promise<void> {

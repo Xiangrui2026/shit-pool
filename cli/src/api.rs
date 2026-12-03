@@ -106,19 +106,26 @@ impl Api {
     }
 
     pub(crate) fn authorization(&self) -> Result<HeaderValue> {
+        let credential = env::var("SHIT_POOL_API_KEY").map_err(|_| {
+            CliError::auth(
+                "Set SHIT_POOL_API_KEY to a SHIT-Pool access token or a configured API key.",
+            )
+        })?;
+        self.credential_header(&credential)
+    }
+
+    fn credential_header(&self, credential: &str) -> Result<HeaderValue> {
         if self.base.scheme() != "https" && !is_loopback(&self.base) {
             return Err(CliError::usage(
                 "Authenticated requests require HTTPS, except on loopback.",
             ));
         }
-        let key = env::var("SHIT_POOL_API_KEY")
-            .map_err(|_| CliError::auth("Set SHIT_POOL_API_KEY for write operations."))?;
-        if key.is_empty() || !key.bytes().all(|byte| byte.is_ascii_graphic()) {
+        if credential.is_empty() || !credential.bytes().all(|byte| byte.is_ascii_graphic()) {
             return Err(CliError::auth(
                 "SHIT_POOL_API_KEY must be non-empty and contain no whitespace.",
             ));
         }
-        let mut value = HeaderValue::from_str(&format!("Bearer {key}"))
+        let mut value = HeaderValue::from_str(&format!("Bearer {credential}"))
             .map_err(|_| CliError::auth("SHIT_POOL_API_KEY is not a valid header value."))?;
         value.set_sensitive(true);
         Ok(value)
@@ -293,7 +300,21 @@ impl Api {
             .base
             .join(path)
             .map_err(|_| CliError::usage("Invalid API URL."))?;
-        Ok(self.client.request(method, url))
+        let auth = if method == Method::GET && path != "api/health" {
+            env::var("SHIT_POOL_API_KEY")
+                .ok()
+                .filter(|value| value.starts_with("spat_"))
+        } else {
+            None
+        };
+        let request = self.client.request(method, url);
+        match auth {
+            Some(token) => Ok(request.header(
+                reqwest::header::AUTHORIZATION,
+                self.credential_header(&token)?,
+            )),
+            None => Ok(request),
+        }
     }
 
     fn send<T: DeserializeOwned>(&self, request: RequestBuilder) -> Result<T> {

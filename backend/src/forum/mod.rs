@@ -3,7 +3,7 @@ mod repository;
 
 pub(crate) use boards::{boards, save_board};
 pub(crate) use repository::{
-    delete_post, detail, moderate_post, posts, replies, reply, save_post, tags,
+    author, delete_post, detail, moderate_post, posts, replies, reply, save_post, tags,
 };
 
 use serde::{Deserialize, Serialize};

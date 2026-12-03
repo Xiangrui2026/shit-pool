@@ -3,11 +3,12 @@
   <button type="button" class="primary" [disabled]="editorBusy()" (click)="create()">新增题目</button>
 </header>
 
-  <section class="panel" aria-label="题目列表">
-    <form class="search" (submit)="search($event, query.value)">
-      <input #query aria-label="查找题目" type="search" maxlength="120" placeholder="输入题目 ID、题干或来源" />
-      <button type="submit" [disabled]="listLoading() || editorBusy()">查找题目</button>
-    </form>
+<app-question-filters [filters]="filters()" [allowId]="true" (changed)="search($event)" (openId)="open($event)">
+  <section class="panel" aria-label="题目列表" [attr.aria-busy]="listLoading()">
+    <div class="page-heading">
+      <h3>检索结果</h3>
+      @if (!listLoading()) { <span class="muted" aria-live="polite">共 {{ total() }} 道题</span> }
+    </div>
     @if (!editor() && error()) { <p class="error" role="alert">{{ error() }}</p> }
     @if (!editor() && notice()) { <p class="muted" role="status">{{ notice() }}</p> }
     @if (listLoading()) { <p class="muted" role="status">正在读取题目…</p> }
@@ -17,7 +18,12 @@
           <button class="result" type="button" aria-haspopup="dialog" [disabled]="editorBusy()" (click)="open(question.id)">
             <span>
               <strong>{{ question.source }} @if (question.original_number !== null) { · 第 {{ question.original_number }} 题 }</strong>
-              <small>{{ question.category }} · ID {{ question.id }}</small>
+              <small><span class="result-id">#{{ question.id }}</span> {{ question.category }}</small>
+              @if (question.tags) {
+                <span class="result-tags">
+                  @for (tag of question.tags.split(','); track $index) { <span>{{ tag }}</span> }
+                </span>
+              }
             </span>
             <span class="text-link">编辑</span>
           </button>
@@ -34,6 +40,7 @@
       </nav>
     }
   </section>
+</app-question-filters>
 
   <dialog #questionEditor aria-labelledby="admin-question-heading" (close)="closed()" (cancel)="editorBusy() && $event.preventDefault()">
     @if (editor(); as mode) {

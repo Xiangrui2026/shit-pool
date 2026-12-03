@@ -3,10 +3,11 @@ import { Component, DestroyRef, ElementRef, afterNextRender, inject, signal, vie
 import { ActivatedRoute } from '@angular/router';
 
 import { AdminQuestionsApi, QuestionEdit } from '../../core/api/admin-questions-api';
-import { Question, QuestionDetails } from '../../core/api/questions-api';
+import { QueryFilters, Question, QuestionDetails, defaultQuestionFilters } from '../../core/api/questions-api';
 import { SiteAuth } from '../../core/api/site-auth';
 import { LatexContent } from '../../shared/latex/latex-content';
 import { TexEditor } from '../../shared/latex/tex-editor';
+import { QuestionFilters } from '../question-search/question-filters';
 import { AdminAccess } from './admin-access';
 import { SolutionsAdmin } from './solutions-admin';
 
@@ -24,7 +25,7 @@ const emptyQuestion = (): QuestionEdit => ({ category: '', source: '', original_
 
 @Component({
   selector: 'app-questions-admin',
-  imports: [LatexContent, SolutionsAdmin, TexEditor],
+  imports: [LatexContent, SolutionsAdmin, TexEditor, QuestionFilters],
   templateUrl: './questions-admin.html',
   styleUrl: './questions-admin.css',
 })
@@ -46,7 +47,7 @@ export class QuestionsAdmin {
   protected readonly editor = signal<'new' | 'edit' | null>(null);
   protected readonly confirmDelete = signal(false);
   protected form = emptyQuestion();
-  private keyword = '';
+  protected readonly filters = signal(defaultQuestionFilters());
   private listRequest = 0;
 
   constructor() {
@@ -55,14 +56,8 @@ export class QuestionsAdmin {
     if (id && /^\d+$/.test(id)) afterNextRender(() => { void this.open(Number(id)); });
   }
 
-  protected async search(event: Event, query: string): Promise<void> {
-    event.preventDefault();
-    const term = query.trim();
-    if (/^\d+$/.test(term)) {
-      await this.open(Number(term));
-      return;
-    }
-    this.keyword = term;
+  protected async search(filters: QueryFilters): Promise<void> {
+    this.filters.set(filters);
     await this.loadList(1);
   }
 
@@ -71,8 +66,13 @@ export class QuestionsAdmin {
     this.listLoading.set(true);
     this.error.set('');
     try {
-      const result = await this.api.search(this.keyword, page);
+      const result = await this.api.search(this.filters(), page);
       if (!this.active() || id !== this.listRequest) return;
+      const lastPage = Math.max(1, Math.ceil(result.total / result.page_size));
+      if (result.page > lastPage) {
+        await this.loadList(lastPage);
+        return;
+      }
       this.rows.set(result.items);
       this.page.set(result.page);
       this.total.set(result.total);
