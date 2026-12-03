@@ -80,6 +80,7 @@ export const routes: Routes = [
   {
     path: 'submit',
     title: '投石 · SHIT-Pool 石库',
+    canActivate: [requireAccount],
     loadComponent: () => import('./features/submissions/submissions').then((module) => module.Submissions),
   },
   {

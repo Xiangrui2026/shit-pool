@@ -1,3 +1,7 @@
+@if (auth.state() === 'unavailable') {
+  <button type="button" (click)="auth.check()">重试登录服务</button>
+}
+@if (auth.state() === 'signed-in') {
 <header class="submit-heading">
   <h1>投石</h1>
   <p>上传整理好的题目，或把手头的试卷和答案发给我们。</p>
@@ -66,3 +70,4 @@
     }
   }
 </section>
+}

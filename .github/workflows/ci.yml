@@ -258,14 +258,27 @@ jobs:
           owner_request "$moderation_url" | jq -e '.items == []'
           curl --fail --silent --show-error "$public_question" | jq -e --argjson id "$second_solution" '.solutions | length == 1 and .[0].id == $id'
 
-          phase="review and publish an anonymous question package"
+          phase="issue an access token for a regular account"
+          tokens_url="$base/api/me/access-tokens"
+          test "$(http_code "$tokens_url")" = 401
+          member_issued="$(curl --fail --silent --show-error --cookie "$other_cookie" --header "Origin: $base" \
+            --header 'Content-Type: application/json' --data '{"name":"Member smoke test","days":7}' "$tokens_url")"
+          member_token="$(jq -er '.token | select(startswith("spat_"))' <<< "$member_issued")"
+          member_token_id="$(jq -er '.id' <<< "$member_issued")"
+          member_auth="Authorization: Bearer $member_token"
+
+          phase="review a question package submitted by a regular account"
           submissions="$base/api/submissions"
           reviews="$base/api/admin/submissions"
           test "$(http_code --request POST "$base/api/feedback")" = 404
-          submission="$(curl --fail --silent --show-error --header 'Content-Type: application/octet-stream' \
+          test "$(http_code --request POST "$submissions")" = 401
+          test "$(http_code --request POST --header "$auth" "$submissions")" = 401
+          test "$(http_code --request POST --cookie "$other_cookie" --header 'Origin: https://elsewhere.example.test' "$submissions")" = 403
+          submission="$(curl --fail --silent --show-error --header "$member_auth" --header 'Content-Type: application/octet-stream' \
             --data-binary @frontend/public/submissions/投稿示例.zip "$submissions" | jq -er '.id')"
+          test "$(http_code "$submissions/$submission")" = 401
           for attempt in $(seq 1 25); do
-            receipt="$(curl --fail --silent --show-error "$submissions/$submission")"
+            receipt="$(curl --fail --silent --show-error --cookie "$other_cookie" "$submissions/$submission")"
             state="$(jq -er '.status' <<< "$receipt")"
             case "$state" in
               review) break ;;
@@ -285,7 +298,7 @@ jobs:
           published="$(owner_request --request POST "$reviews/$submission/publish")"
           jq -e '.published_ids | length == 2' <<< "$published"
           question_id="$(jq -er '.published_ids[0]' <<< "$published")"
-          curl --fail --silent --show-error "$submissions/$submission" | jq -e '.status == "published"'
+          curl --fail --silent --show-error --header "$member_auth" "$submissions/$submission" | jq -e '.status == "published"'
           curl --fail --silent --show-error "$base/api/questions/$question_id" |
             jq -e '.original_number == 1 and .category == "数学-分析学" and (.answer | contains("\\int_0^1"))
               and ([.solutions[].title] == ["参考解答","换序积分"]) and .solutions[0].is_default'
@@ -295,13 +308,6 @@ jobs:
           test "$(http_code --cookie "$cookie" --header "Origin: $base" --request POST "$reviews/$submission/publish")" = 409
 
           phase="issue and revoke a CLI access token"
-          tokens_url="$base/api/me/access-tokens"
-          test "$(http_code "$tokens_url")" = 401
-          member_issued="$(curl --fail --silent --show-error --cookie "$other_cookie" --header "Origin: $base" \
-            --header 'Content-Type: application/json' --data '{"name":"Read-only smoke test","days":7}' "$tokens_url")"
-          member_token="$(jq -er '.token | select(startswith("spat_"))' <<< "$member_issued")"
-          member_token_id="$(jq -er '.id' <<< "$member_issued")"
-          member_auth="Authorization: Bearer $member_token"
           curl --fail --silent --show-error --header "$member_auth" "$base/api/questions/$managed" |
             jq -e --argjson id "$managed" '.id == $id'
           test "$(http_code --request PATCH --header "$member_auth" --header 'Content-Type: application/json' \
@@ -309,6 +315,7 @@ jobs:
           test "$(http_code --request DELETE --cookie "$cookie" --header "Origin: $base" "$tokens_url/$member_token_id")" = 404
           curl --fail --silent --show-error --request DELETE --cookie "$other_cookie" --header "Origin: $base" "$tokens_url/$member_token_id"
           test "$(http_code --header "$member_auth" "$base/api/questions/$managed")" = 401
+          test "$(http_code --header "$member_auth" "$submissions/$submission")" = 401
           unset member_issued member_token member_auth
           issued="$(owner_request --header 'Content-Type: application/json' --data '{"name":"Production smoke test","days":7}' "$tokens_url")"
           cli_token="$(jq -er '.token | select(startswith("spat_"))' <<< "$issued")"

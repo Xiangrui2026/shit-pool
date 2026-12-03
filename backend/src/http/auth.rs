@@ -62,6 +62,25 @@ pub(super) async fn optional_token(
     Ok(site_auth::uncached(next.run(request).await))
 }
 
+pub(super) async fn require_user_or_token(
+    State(state): State<AppState>,
+    request: Request,
+    next: Next,
+) -> Result<Response, ApiError> {
+    if !request.headers().contains_key(header::AUTHORIZATION) {
+        return site_auth::require_user(State(state), request, next).await;
+    }
+    let Some(token) =
+        bearer(request.headers()).filter(|token| access_tokens::is_access_token(token))
+    else {
+        return Ok(unauthorized());
+    };
+    if token_owner(&state, token).await?.is_none() {
+        return Ok(unauthorized());
+    }
+    Ok(site_auth::uncached(next.run(request).await))
+}
+
 async fn token_owner(state: &AppState, token: &str) -> Result<Option<Account>, ApiError> {
     let (Some(pool), Some(provider)) = (&state.database, &state.identity) else {
         return Ok(None);

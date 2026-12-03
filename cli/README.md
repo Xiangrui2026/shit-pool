@@ -30,7 +30,7 @@ shit-pool delete 42 --yes
 
 上例的 TeX 重定向适用于 PowerShell 7.4+，它会保留原生命令输出的 UTF-8 字节。`tex` 不执行编译。结果使用同一套题目 ID；`search` 查询题干、来源，不搜索备注，分类与标签条件同时生效。标签可重复传 `--tag`，选择 `any`（默认）或 `all`，精确匹配完整标签名。`search` 返回 `items`、`page`、`page_size`（10）、`total`。
 
-按 [预化粪格式](../frontend/public/submissions/预化粪.md) 准备最多 150 MiB 的 ZIP、7z 或 RAR。`submit` 与 `submission` 均可匿名使用，成功输出 JSON。保存 `submit` 返回的 `id`，后续用于查询整理、审核和发布状态。管理员可用现有写入命令直接修改题目。
+按 [预化粪格式](../frontend/public/submissions/预化粪.md) 准备最多 150 MiB 的 ZIP、7z 或 RAR。`submit` 和 `submission` 使用普通账号也可签发的访问令牌，从 `SHIT_POOL_API_KEY` 读取，成功输出 JSON。保存 `submit` 返回的 `id`，后续用于查询整理、审核和发布状态。管理员可用现有写入命令直接修改题目。
 
 `upload-image` 需要 `SHIT_POOL_API_KEY`。文件支持 PNG 和 JPEG，最大 8 MiB 且宽高各不超过 4096 像素。命令返回 `name`、`path`、`tex`；把返回的 `tex` 片段放入题干或答案，再用 `add` 或 `update` 保存。上传后的图片可公开读取。
 

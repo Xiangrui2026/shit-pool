@@ -131,6 +131,18 @@ impl Api {
         Ok(value)
     }
 
+    fn submission_authorization(&self) -> Result<HeaderValue> {
+        let token = env::var("SHIT_POOL_API_KEY")
+            .ok()
+            .filter(|token| token.starts_with("spat_"))
+            .ok_or_else(|| {
+                CliError::auth(
+                    "Set SHIT_POOL_API_KEY to your account's access token for submissions.",
+                )
+            })?;
+        self.credential_header(&token)
+    }
+
     pub(crate) fn search(&self, filters: &Search) -> Result<SearchPage> {
         let mut query = vec![("page", filters.page.to_string())];
         if let Some(keyword) = &filters.query {
@@ -179,6 +191,10 @@ impl Api {
         self.send(
             self.request(Method::POST, "api/submissions")?
                 .timeout(Duration::from_secs(630))
+                .header(
+                    reqwest::header::AUTHORIZATION,
+                    self.submission_authorization()?,
+                )
                 .header(CONTENT_TYPE, "application/octet-stream")
                 .body(Body::sized(archive, size)),
         )
@@ -194,7 +210,13 @@ impl Api {
                 "Provide the 32-character import receipt returned by submit.",
             ));
         }
-        self.send(self.request(Method::GET, &format!("api/submissions/{id}"))?)
+        self.send(
+            self.request(Method::GET, &format!("api/submissions/{id}"))?
+                .header(
+                    reqwest::header::AUTHORIZATION,
+                    self.submission_authorization()?,
+                ),
+        )
     }
 
     pub(crate) fn export(&self, id: i32) -> Result<Vec<u8>> {

@@ -44,12 +44,12 @@ pub(crate) enum Command {
         #[arg(long, value_name = "FILE")]
         file: std::path::PathBuf,
     },
-    /// Submit a ZIP, 7z or RAR question package for review. No key required.
+    /// Submit a ZIP, 7z or RAR question package using an account access token.
     Submit {
         #[arg(long, value_name = "ARCHIVE")]
         file: std::path::PathBuf,
     },
-    /// Check an import receipt returned by submit. No key required.
+    /// Check a submission receipt using an account access token.
     Submission { id: String },
     /// List category IDs, names and question counts as JSON.
     Categories,

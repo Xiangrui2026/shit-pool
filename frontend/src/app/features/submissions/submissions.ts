@@ -1,7 +1,9 @@
-import { DOCUMENT, Component, DestroyRef, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { DOCUMENT, Component, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { SUBMISSION_MAX_MIB, SubmissionStatus, SubmissionsApi, submissionError, submissionLabels } from '../../core/api/submissions-api';
+import { SiteAuth } from '../../core/api/site-auth';
 
 const STORAGE_KEY = 'shit-pool-last-submission';
 const receiptPattern = /^[a-f0-9]{32}$/;
@@ -13,6 +15,7 @@ const receiptPattern = /^[a-f0-9]{32}$/;
 })
 export class Submissions {
   private readonly api = inject(SubmissionsApi);
+  protected readonly auth = inject(SiteAuth);
   private readonly lifetime = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
   private timer?: ReturnType<typeof setTimeout>;
@@ -31,8 +34,14 @@ export class Submissions {
 
   constructor() {
     this.lifetime.onDestroy(() => clearTimeout(this.timer));
-    const saved = this.readReceipt();
-    if (receiptPattern.test(saved)) void this.lookup(saved);
+    effect(() => {
+      if (this.auth.state() !== 'signed-in') {
+        clearTimeout(this.timer);
+        return;
+      }
+      const saved = this.readReceipt();
+      if (receiptPattern.test(saved)) untracked(() => { void this.lookup(saved); });
+    });
   }
 
   protected select(file: File | null): void {
@@ -48,7 +57,7 @@ export class Submissions {
   protected async submit(event: Event, input: HTMLInputElement): Promise<void> {
     event.preventDefault();
     const file = this.chosen();
-    if (!file || this.uploading() || this.checking()) return;
+    if (!file || this.uploading() || this.checking() || this.auth.state() !== 'signed-in') return;
     this.uploading.set(true);
     this.throwSequence.update((sequence) => sequence + 1);
     this.uploadError.set('');
@@ -62,6 +71,10 @@ export class Submissions {
       this.show(job);
     } catch (error) {
       if (!this.lifetime.destroyed) {
+        if (error instanceof HttpErrorResponse && error.status === 401) {
+          this.auth.expire();
+          return;
+        }
         this.uploadError.set(submissionError(error, '未能确认投稿是否已收到，请稍后重试。'));
         this.poll();
       }
@@ -72,7 +85,7 @@ export class Submissions {
 
   protected async lookup(id: string, event?: Event): Promise<void> {
     event?.preventDefault();
-    if (this.checking() || this.uploading()) return;
+    if (this.checking() || this.uploading() || this.auth.state() !== 'signed-in') return;
     id = id.trim().toLowerCase();
     if (!receiptPattern.test(id)) {
       this.statusError.set('请输入 32 位投稿回执。');
@@ -86,6 +99,10 @@ export class Submissions {
       if (!this.lifetime.destroyed) this.show(job);
     } catch (error) {
       if (!this.lifetime.destroyed) {
+        if (error instanceof HttpErrorResponse && error.status === 401) {
+          this.auth.expire();
+          return;
+        }
         this.job.set(null);
         this.statusError.set(submissionError(error, '暂时无法查询，请稍后重试。'));
       }

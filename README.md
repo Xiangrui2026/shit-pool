@@ -182,7 +182,7 @@ API 与执行器使用同一数据库、配图目录和 `SHIT_POOL_RENDER_DIR`�
 
 ### 投石
 
-任何人都可以在 `/submit` 或用 CLI 递交题包，格式见 [预化粪](frontend/public/submissions/预化粪.md)。API 把投稿和回执存到 PostgreSQL，内置后台任务读取压缩包并整理题目和图片。「管理后台 → 投稿审核」预览并按整包发布或退回。
+登录 MaggotIAM 后可在 `/submit` 递交题包，普通账号也可签发访问令牌用 CLI 投稿或查回执。题包格式见 [预化粪](frontend/public/submissions/预化粪.md)。API 把投稿和回执存到 PostgreSQL，内置后台任务读取压缩包并整理题目和图片。「管理后台 → 投稿审核」预览并按整包发布或退回。
 
 生产镜像自带 Python 3 和 libarchive。直接在 Windows 11 本地运行 API 时，归档读取使用系统的 libarchive 和 PATH 中的 Python；Linux 本地运行需要 `python3` 和 `libarchive.so.13`。运行任务时由受限子进程从归档读取文件，通过标准输出传给 Rust 导入模块。
 

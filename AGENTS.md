@@ -36,7 +36,7 @@
 - 除 `tex`（原始 UTF-8 TeX）和帮助/版本（文本）外，成功时只在 stdout 输出一个 JSON 值。失败时检查退出码并解析 stderr 的 JSON；空结果也是成功。每页 10 道，可按 `total` 和 `page_size` 计算剩余页数。
 - 仅按用户要求执行写操作。CLI 通过调用环境中的 `SHIT_POOL_API_KEY` 读取访问令牌或部署配置的 API Key。用户可在账号菜单签发访问令牌，读操作可选择使用，写操作需要令牌所属账号拥有 `shitpool_admin`。不要把凭据填进命令参数、配置文件、日志或输出。需要凭据但未配置时让用户注入，不要搜索、展示或推测真实密钥。
 - 上传成功后使用返回的 `tex` 片段或 `path`，不要用原始本地文件名或外部 URL。当需要图片时用 `export`，而不是仅输出源代码的 `tex`。上传文件可被公开读取，不要上传私密图片。
-- 普通用户可匿名用 `submit` 投稿。按 [预化粪](frontend/public/submissions/预化粪.md) 制作压缩包，保存回执 ID。后台审核前题目和配图只在审核区可见。
+- 普通用户可用账号访问令牌执行 `submit` 和 `submission`。按 [预化粪](frontend/public/submissions/预化粪.md) 制作压缩包，保存回执 ID。后台审核前题目和配图只在审核区可见。
 - 新增、修改接受 UTF-8 JSON 文件或 `--file -` 从 stdin 读取。改动前用 `get` 确认目标，只提交要改的字段；`answer`、`notes` 和 `tags` 可用空字符串清空，不传 `null`。新增时可省略答案。写入后可重新 `get` 核对。
 - 一题多解时，先用 `get` 查看 `solutions` 中的解答 ID 和默认标记；不要把解答 ID 和题目 ID 混用。新增解答提交 `title` 和 LaTeX `body`，设置默认传 `"make_default":true`。兼容字段 `answer` 只修改或移除当前默认解答，不会清空其他解答。
 - 录入同一套题时使用相同的 `source`，以可选正整数 `original_number` 标记原卷题号。若来源含「第 N 题」，系统会推断试卷名和题号；修改时可用 `"original_number":null` 清除显式编号。

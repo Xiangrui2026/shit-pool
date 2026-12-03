@@ -112,7 +112,12 @@ pub(crate) fn router(
         )
         .merge(site_auth::routes())
         .merge(forum::public_routes())
-        .merge(submissions::public_routes())
+        .merge(
+            submissions::member_routes().route_layer(middleware::from_fn_with_state(
+                state.clone(),
+                auth::require_user_or_token,
+            )),
+        )
         .merge(
             questions::browser_admin_routes()
                 .merge(contributions::admin_routes())

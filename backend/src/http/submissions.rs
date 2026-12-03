@@ -25,7 +25,7 @@ use super::{AppState, Page, PageQuery, error::ApiError};
 
 static UPLOADS: Semaphore = Semaphore::const_new(2);
 
-pub(super) fn public_routes() -> Router<AppState> {
+pub(super) fn member_routes() -> Router<AppState> {
     Router::new()
         .route("/api/submissions", post(enqueue))
         .route("/api/submissions/{id}", get(status))
@@ -71,7 +71,7 @@ async fn enqueue(State(state): State<AppState>, request: Request) -> Result<Resp
     let job = submissions::enqueue(pool, data)
         .await?
         .ok_or_else(queue_full)?;
-    Ok((StatusCode::ACCEPTED, no_cache(), Json(job)).into_response())
+    Ok((StatusCode::ACCEPTED, Json(job)).into_response())
 }
 
 async fn receive_archive(mut body: Body) -> Result<File, ApiError> {
@@ -109,12 +109,13 @@ async fn receive_archive(mut body: Body) -> Result<File, ApiError> {
 async fn status(
     State(state): State<AppState>,
     Path(id): Path<String>,
-) -> Result<Response, ApiError> {
+) -> Result<Json<Summary>, ApiError> {
     valid_id(&id)?;
-    let summary = submissions::status(state.pool()?, &id)
-        .await?
-        .ok_or_else(missing)?;
-    Ok((no_cache(), Json(summary)).into_response())
+    Ok(Json(
+        submissions::status(state.pool()?, &id)
+            .await?
+            .ok_or_else(missing)?,
+    ))
 }
 
 #[derive(Deserialize)]
@@ -208,10 +209,6 @@ fn valid_id(id: &str) -> Result<(), ApiError> {
     } else {
         Err(missing())
     }
-}
-
-fn no_cache() -> [(header::HeaderName, &'static str); 1] {
-    [(header::CACHE_CONTROL, "no-store")]
 }
 
 fn queue_full() -> ApiError {
