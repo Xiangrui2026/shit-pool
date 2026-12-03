@@ -1,7 +1,7 @@
 import { DOCUMENT, Component, DestroyRef, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { SubmissionStatus, SubmissionsApi, submissionError, submissionLabels } from '../../core/api/submissions-api';
+import { SUBMISSION_MAX_MIB, SubmissionStatus, SubmissionsApi, submissionError, submissionLabels } from '../../core/api/submissions-api';
 
 const STORAGE_KEY = 'shit-pool-last-submission';
 const receiptPattern = /^[a-f0-9]{32}$/;
@@ -17,6 +17,7 @@ export class Submissions {
   private readonly document = inject(DOCUMENT);
   private timer?: ReturnType<typeof setTimeout>;
   protected readonly labels = submissionLabels;
+  protected readonly maxUploadMib = SUBMISSION_MAX_MIB;
   protected readonly chosen = signal<File | null>(null);
   protected readonly throwSequence = signal(0);
   protected readonly uploading = signal(false);
@@ -36,9 +37,9 @@ export class Submissions {
 
   protected select(file: File | null): void {
     this.uploadError.set('');
-    if (file && (!/\.(zip|7z|rar)$/i.test(file.name) || file.size <= 0 || file.size > 16 * 1024 * 1024)) {
+    if (file && (!/\.(zip|7z|rar)$/i.test(file.name) || file.size <= 0 || file.size > this.maxUploadMib * 1024 * 1024)) {
       this.chosen.set(null);
-      this.uploadError.set('请选择 16 MiB 以内的 ZIP、7z 或 RAR 文件。');
+      this.uploadError.set(`请选择 ${this.maxUploadMib} MiB 以内的 ZIP、7z 或 RAR 文件。`);
       return;
     }
     this.chosen.set(file);

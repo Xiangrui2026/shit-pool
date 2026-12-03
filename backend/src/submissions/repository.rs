@@ -1,12 +1,18 @@
 use serde::Serialize;
 use sqlx::{FromRow, PgPool, types::Json};
+use tokio::{
+    fs::File,
+    io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt},
+};
 
 use crate::{
     images::{ImageStore, PreparedImage},
     questions::{self, NewQuestion},
 };
 
-use super::format::Draft;
+use super::{MAX_UPLOAD, format::Draft};
+
+const CHUNK_BYTES: usize = 4 * 1024 * 1024;
 
 #[derive(Serialize, FromRow)]
 pub(crate) struct Summary {
@@ -30,8 +36,37 @@ pub(crate) struct Review {
 #[derive(FromRow)]
 pub(super) struct Job {
     pub id: String,
-    pub archive: Vec<u8>,
+    archive: Vec<u8>,
     pub attempt: i16,
+}
+
+impl Job {
+    pub(super) async fn read_archive(&self, pool: &PgPool) -> Result<std::fs::File, sqlx::Error> {
+        let mut file = File::from_std(tempfile::tempfile()?);
+        if self.archive.is_empty() {
+            let mut total = 0;
+            for index in 0..MAX_UPLOAD.div_ceil(CHUNK_BYTES) as i32 {
+                let data: Option<Vec<u8>> = sqlx::query_scalar(
+                    "SELECT data FROM question_submission_archive_chunks WHERE submission_id = $1 AND chunk_index = $2",
+                ).bind(&self.id).bind(index).fetch_optional(pool).await?;
+                let Some(data) = data else {
+                    break;
+                };
+                total += data.len();
+                if total > MAX_UPLOAD {
+                    return Err(sqlx::Error::Protocol(
+                        "Submission archive exceeds size limit".into(),
+                    ));
+                }
+                file.write_all(&data).await?;
+            }
+        } else {
+            file.write_all(&self.archive).await?;
+        }
+        file.flush().await?;
+        file.rewind().await?;
+        Ok(file.into_std().await)
+    }
 }
 
 #[derive(Debug)]
@@ -48,7 +83,10 @@ impl From<sqlx::Error> for PublishError {
     }
 }
 
-pub(crate) async fn enqueue(pool: &PgPool, archive: &[u8]) -> Result<Option<Summary>, sqlx::Error> {
+pub(crate) async fn enqueue(
+    pool: &PgPool,
+    mut archive: File,
+) -> Result<Option<Summary>, sqlx::Error> {
     let mut tx = pool.begin().await?;
     sqlx::query("SELECT pg_advisory_xact_lock(841700, 1)")
         .execute(&mut *tx)
@@ -63,12 +101,24 @@ pub(crate) async fn enqueue(pool: &PgPool, archive: &[u8]) -> Result<Option<Summ
     if !capacity {
         return Ok(None);
     }
-    let query =
-        format!("INSERT INTO question_submissions (archive) VALUES ($1) RETURNING {SUMMARY}");
-    let result = sqlx::query_as(&query)
-        .bind(archive)
-        .fetch_one(&mut *tx)
-        .await?;
+    let query = format!(
+        "INSERT INTO question_submissions (archive) VALUES (''::bytea) RETURNING {SUMMARY}"
+    );
+    let result: Summary = sqlx::query_as(&query).fetch_one(&mut *tx).await?;
+    let mut data = Vec::with_capacity(CHUNK_BYTES);
+    for index in 0i32.. {
+        data.clear();
+        (&mut archive)
+            .take(CHUNK_BYTES as u64)
+            .read_to_end(&mut data)
+            .await?;
+        if data.is_empty() {
+            break;
+        }
+        sqlx::query(
+            "INSERT INTO question_submission_archive_chunks (submission_id, chunk_index, data) VALUES ($1, $2, $3)",
+        ).bind(&result.id).bind(index).bind(&data[..]).execute(&mut *tx).await?;
+    }
     tx.commit().await?;
     Ok(Some(result))
 }
@@ -98,9 +148,12 @@ pub(crate) async fn list(
 
 pub(super) async fn claim(pool: &PgPool) -> Result<Option<Job>, sqlx::Error> {
     sqlx::query(
-        "UPDATE question_submissions SET status = 'failed', error = 'archive_processing_failed',
+        "WITH exhausted AS (
+          UPDATE question_submissions SET status = 'failed', error = 'archive_processing_failed',
             archive = NULL, lease_until = NULL, updated_at = now()
-         WHERE status = 'processing' AND lease_until < now() AND attempt >= 3",
+          WHERE status = 'processing' AND lease_until < now() AND attempt >= 3 RETURNING id
+         )
+         DELETE FROM question_submission_archive_chunks WHERE submission_id IN (SELECT id FROM exhausted)",
     )
     .execute(pool)
     .await?;
@@ -123,7 +176,7 @@ pub(super) async fn finish(
     outcome: Result<Draft, String>,
 ) -> Result<(), sqlx::Error> {
     let mut tx = pool.begin().await?;
-    match outcome {
+    let accepted = match outcome {
         Ok(draft) => {
             let result = sqlx::query(
                 "UPDATE question_submissions SET status = 'review', draft = $3, question_count = $4,
@@ -132,11 +185,16 @@ pub(super) async fn finish(
             ).bind(id).bind(attempt).bind(Json(&draft.questions)).bind(draft.questions.len() as i32)
                 .execute(&mut *tx).await?;
             if result.rows_affected() == 1 {
-                for (_, image) in draft.images {
+                let mut images = File::from_std(draft.image_file);
+                for (name, range) in draft.images {
+                    images.seek(std::io::SeekFrom::Start(range.offset)).await?;
+                    let mut data = vec![0; range.length];
+                    images.read_exact(&mut data).await?;
                     sqlx::query("INSERT INTO question_submission_images (submission_id, name, data) VALUES ($1, $2, $3)")
-                        .bind(id).bind(image.name).bind(image.data).execute(&mut *tx).await?;
+                        .bind(id).bind(name).bind(data).execute(&mut *tx).await?;
                 }
             }
+            result.rows_affected() == 1
         }
         Err(message) => {
             let message: String = message.chars().take(400).collect();
@@ -149,8 +207,16 @@ pub(super) async fn finish(
             .bind(attempt)
             .bind(message)
             .execute(&mut *tx)
-            .await?;
+            .await?
+            .rows_affected()
+                == 1
         }
+    };
+    if accepted {
+        sqlx::query("DELETE FROM question_submission_archive_chunks WHERE submission_id = $1")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
     }
     tx.commit().await
 }
@@ -210,21 +276,25 @@ pub(crate) async fn publish(
     if collision {
         return Err(PublishError::Duplicate);
     }
-    let assets: Vec<(String, Vec<u8>)> = sqlx::query_as(
-        "SELECT name, data FROM question_submission_images WHERE submission_id = $1",
-    )
-    .bind(id)
-    .fetch_all(&mut *tx)
-    .await?;
-    tokio::task::spawn_blocking(move || {
-        for (name, data) in assets {
-            store.save_public(PreparedImage { name, data })?;
-        }
-        Ok::<_, crate::images::ImageError>(())
-    })
-    .await
-    .map_err(|_| PublishError::ImageStorage)?
-    .map_err(|_| PublishError::ImageStorage)?;
+    let names: Vec<String> =
+        sqlx::query_scalar("SELECT name FROM question_submission_images WHERE submission_id = $1")
+            .bind(id)
+            .fetch_all(&mut *tx)
+            .await?;
+    for name in names {
+        let data = sqlx::query_scalar(
+            "SELECT data FROM question_submission_images WHERE submission_id = $1 AND name = $2",
+        )
+        .bind(id)
+        .bind(&name)
+        .fetch_one(&mut *tx)
+        .await?;
+        let store = store.clone();
+        tokio::task::spawn_blocking(move || store.save_public(PreparedImage { name, data }))
+            .await
+            .map_err(|_| PublishError::ImageStorage)?
+            .map_err(|_| PublishError::ImageStorage)?;
+    }
     let mut ids = Vec::with_capacity(questions.len());
     for question in questions {
         ids.push(questions::insert_in(&mut tx, question).await?);

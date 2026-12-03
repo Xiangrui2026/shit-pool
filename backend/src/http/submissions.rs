@@ -2,14 +2,19 @@ use std::time::Duration;
 
 use axum::{
     Json, Router,
-    body::to_bytes,
+    body::Body,
     extract::{Path, Query, Request, State},
     http::{StatusCode, header},
     response::{IntoResponse, Response},
     routing::{get, post},
 };
+use http_body_util::BodyExt;
 use serde::{Deserialize, Serialize};
-use tokio::sync::Semaphore;
+use tokio::{
+    fs::File,
+    io::{AsyncSeekExt, AsyncWriteExt},
+    sync::Semaphore,
+};
 
 use crate::{
     images::mime_type,
@@ -18,7 +23,7 @@ use crate::{
 
 use super::{AppState, Page, PageQuery, error::ApiError};
 
-static UPLOADS: Semaphore = Semaphore::const_new(3);
+static UPLOADS: Semaphore = Semaphore::const_new(2);
 
 pub(super) fn public_routes() -> Router<AppState> {
     Router::new()
@@ -47,25 +52,58 @@ async fn enqueue(State(state): State<AppState>, request: Request) -> Result<Resp
             "expected_archive",
         ));
     }
+    if request
+        .headers()
+        .get(header::CONTENT_LENGTH)
+        .and_then(|length| length.to_str().ok()?.parse::<u64>().ok())
+        .is_some_and(|length| length > submissions::MAX_UPLOAD as u64)
+    {
+        return Err(archive_too_large());
+    }
     let pool = state.pool()?;
     let _permit = UPLOADS.try_acquire().map_err(|_| queue_full())?;
     let data = tokio::time::timeout(
-        Duration::from_secs(50),
-        to_bytes(request.into_body(), submissions::MAX_UPLOAD),
+        Duration::from_secs(600),
+        receive_archive(request.into_body()),
     )
     .await
-    .map_err(|_| ApiError::new(StatusCode::REQUEST_TIMEOUT, "upload_timeout"))?
-    .map_err(|_| ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "archive_too_large"))?;
-    if !submissions::supported(&data) {
-        return Err(ApiError::new(
-            StatusCode::UNSUPPORTED_MEDIA_TYPE,
-            "invalid_archive",
-        ));
-    }
-    let job = submissions::enqueue(pool, &data)
+    .map_err(|_| upload_timeout())??;
+    let job = submissions::enqueue(pool, data)
         .await?
         .ok_or_else(queue_full)?;
     Ok((StatusCode::ACCEPTED, no_cache(), Json(job)).into_response())
+}
+
+async fn receive_archive(mut body: Body) -> Result<File, ApiError> {
+    let mut file = File::from_std(tempfile::tempfile().map_err(archive_storage)?);
+    let mut prefix = Vec::with_capacity(8);
+    let mut length = 0usize;
+    while let Some(frame) = tokio::time::timeout(Duration::from_secs(30), body.frame())
+        .await
+        .map_err(|_| upload_timeout())?
+    {
+        let frame = frame.map_err(|_| ApiError::new(StatusCode::BAD_REQUEST, "invalid_archive"))?;
+        let Ok(chunk) = frame.into_data() else {
+            continue;
+        };
+        length += chunk.len();
+        if length > submissions::MAX_UPLOAD {
+            return Err(archive_too_large());
+        }
+        if prefix.len() < 8 {
+            prefix.extend_from_slice(&chunk[..chunk.len().min(8 - prefix.len())]);
+            if prefix.len() == 8 && !submissions::supported(&prefix) {
+                return Err(invalid_archive());
+            }
+        }
+        file.write_all(&chunk).await.map_err(archive_storage)?;
+    }
+    if !submissions::supported(&prefix) {
+        return Err(invalid_archive());
+    }
+    file.flush().await.map_err(archive_storage)?;
+    file.rewind().await.map_err(archive_storage)?;
+    Ok(file)
 }
 
 async fn status(
@@ -178,6 +216,22 @@ fn no_cache() -> [(header::HeaderName, &'static str); 1] {
 
 fn queue_full() -> ApiError {
     ApiError::new(StatusCode::TOO_MANY_REQUESTS, "submissions_queue_full")
+}
+
+fn upload_timeout() -> ApiError {
+    ApiError::new(StatusCode::REQUEST_TIMEOUT, "upload_timeout")
+}
+
+fn archive_too_large() -> ApiError {
+    ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "archive_too_large")
+}
+
+fn invalid_archive() -> ApiError {
+    ApiError::new(StatusCode::UNSUPPORTED_MEDIA_TYPE, "invalid_archive")
+}
+
+fn archive_storage(_: std::io::Error) -> ApiError {
+    ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "archive_storage_error")
 }
 
 fn not_reviewable() -> ApiError {

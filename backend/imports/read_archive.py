@@ -15,17 +15,20 @@ def bind(library, name, result, *args):
 
 
 def read_archive():
+    max_upload, max_expanded = map(int, sys.argv[1:3])
     if os.name != "nt":
         import resource
 
         resource.setrlimit(resource.RLIMIT_AS, (224 << 20, 224 << 20))
-        resource.setrlimit(resource.RLIMIT_CPU, (12, 12))
+        resource.setrlimit(resource.RLIMIT_CPU, (45, 45))
+        output_limit = max_expanded + (4 << 20)
+        resource.setrlimit(resource.RLIMIT_FSIZE, (output_limit, output_limit))
     # Windows 11 ships libarchive behind its tar implementation.
     library = c.CDLL("archiveint.dll" if os.name == "nt" else "libarchive.so.13")
     ptr, integer, size = c.c_void_p, c.c_int, c.c_size_t
     create = bind(library, "read_new", ptr)
     free = bind(library, "read_free", integer, ptr)
-    open_memory = bind(library, "read_open_memory", integer, ptr, c.c_char_p, size)
+    open_fd = bind(library, "read_open_fd", integer, ptr, integer, size)
     next_entry = bind(library, "read_next_header", integer, ptr, c.POINTER(ptr))
     pathname = bind(library, "entry_pathname_utf8", c.c_char_p, ptr)
     filetype = bind(library, "entry_filetype", c.c_uint, ptr)
@@ -34,8 +37,8 @@ def read_archive():
     entry_size = bind(library, "entry_size", c.c_int64, ptr)
     read_data = bind(library, "read_data", c.c_ssize_t, ptr, ptr, size)
 
-    contents = sys.stdin.buffer.read((16 << 20) + 1)
-    if len(contents) > 16 << 20:
+    fd = sys.stdin.fileno()
+    if os.fstat(fd).st_size > max_upload:
         raise ValueError("archive_too_large")
     archive = create()
     if not archive:
@@ -44,7 +47,7 @@ def read_archive():
         for fmt in ("zip", "7zip", "rar", "rar5"):
             if bind(library, "read_support_format_" + fmt, integer, ptr)(archive) != 0:
                 raise RuntimeError("archive_reader_unavailable")
-        if open_memory(archive, contents, len(contents)) != 0:
+        if open_fd(archive, fd, 65536) != 0:
             raise ValueError("invalid_archive")
 
         entry = ptr()
@@ -72,7 +75,7 @@ def read_archive():
                 if length != 0:
                     raise ValueError("invalid_archive")
                 continue
-            if length < 0 or length > 8 << 20 or total + length > 32 << 20:
+            if length < 0 or length > 8 << 20 or total + length > max_expanded:
                 raise ValueError("expanded_archive_too_large")
             total += length
 

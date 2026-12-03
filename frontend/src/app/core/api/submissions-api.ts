@@ -4,6 +4,8 @@ import { firstValueFrom, timeout } from 'rxjs';
 
 import { ResultPage } from './result-page';
 
+export const SUBMISSION_MAX_MIB = 150;
+
 export const submissionLabels = {
   queued: '已收到',
   processing: '整理中',
@@ -40,7 +42,7 @@ export class SubmissionsApi {
   submit(file: File) {
     return firstValueFrom(this.http.post<SubmissionStatus>('/api/submissions', file, {
       headers: { 'Content-Type': 'application/octet-stream' },
-    }).pipe(timeout(55000)));
+    }).pipe(timeout(630000)));
   }
 
   status(id: string) {
@@ -75,7 +77,7 @@ export function submissionError(error: unknown, fallback: string): string {
   switch (error.error?.error) {
     case 'invalid_archive':
     case 'expected_archive': return '请选择有效的 ZIP、7z 或 RAR 文件。';
-    case 'archive_too_large': return '压缩包最多 16 MiB。';
+    case 'archive_too_large': return `压缩包最多 ${SUBMISSION_MAX_MIB} MiB。`;
     case 'submissions_queue_full': return '投稿队列繁忙，请稍后再试。';
     case 'upload_timeout': return '上传超时，请稍后重试。';
     case 'submission_not_found': return '找不到这条投稿，请检查回执。';

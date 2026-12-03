@@ -1,13 +1,17 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::{
+    collections::{BTreeMap, BTreeSet, HashMap},
+    fs::File,
+    io::{Read, Seek, SeekFrom, Write},
+};
 
 use serde::Deserialize;
 
 use crate::{
-    images::{ImageStore, PreparedImage},
+    images::{ImageStore, MAX_IMAGE_SIZE},
     questions::NewQuestion,
 };
 
-use super::latex;
+use super::{MAX_EXPANDED, latex};
 
 const MAX_QUESTIONS: usize = 100;
 const MAX_IMAGES: usize = 8;
@@ -15,10 +19,10 @@ const MAX_TEXT_BYTES: usize = 64 * 1024;
 const ANSWER_MARKER: &str = "% SHITPOOL-ANSWER";
 
 #[derive(Default)]
-struct Files<'a> {
-    tex: Option<&'a [u8]>,
-    metadata: Option<&'a [u8]>,
-    images: HashMap<&'a str, &'a [u8]>,
+struct Files {
+    tex: Option<FileRange>,
+    metadata: Option<FileRange>,
+    images: HashMap<String, FileRange>,
 }
 
 #[derive(Deserialize)]
@@ -33,17 +37,34 @@ struct Metadata {
 
 pub(super) struct Draft {
     pub questions: Vec<NewQuestion>,
-    pub images: BTreeMap<String, PreparedImage>,
+    pub images: BTreeMap<String, FileRange>,
+    pub image_file: File,
 }
 
-pub(super) fn parse(entries: &[u8]) -> Result<Draft, String> {
-    let mut grouped = BTreeMap::<(&str, i32), Files<'_>>::new();
+#[derive(Clone, Copy)]
+pub(super) struct FileRange {
+    pub offset: u64,
+    pub length: usize,
+}
+
+impl FileRange {
+    fn read(self, input: &mut (impl Read + Seek)) -> std::io::Result<Vec<u8>> {
+        input.seek(SeekFrom::Start(self.offset))?;
+        let mut data = vec![0; self.length];
+        input.read_exact(&mut data)?;
+        Ok(data)
+    }
+}
+
+pub(super) fn parse(mut input: impl Read + Seek) -> Result<Draft, String> {
+    let mut grouped = BTreeMap::<(String, i32), Files>::new();
     let mut paths = BTreeSet::new();
-    let mut rest = entries;
-    while !rest.is_empty() {
-        let (name, data, remaining) = file(rest).ok_or("invalid_archive")?;
-        rest = remaining;
-        if !paths.insert(name) {
+    let file_end = input
+        .seek(SeekFrom::End(0))
+        .map_err(|_| "invalid_archive")?;
+    input.rewind().map_err(|_| "invalid_archive")?;
+    while let Some((name, range)) = file(&mut input, file_end).map_err(|_| "invalid_archive")? {
+        if !paths.insert(name.clone()) {
             return Err(format!("duplicate_archive_path {name}"));
         }
         let mut parts = name.split('/');
@@ -62,26 +83,26 @@ pub(super) fn parse(entries: &[u8]) -> Result<Draft, String> {
             .next()
             .filter(|part| valid_component(part))
             .ok_or("invalid_archive_path")?;
-        let files = grouped.entry((source, number)).or_default();
+        let files = grouped.entry((source.to_owned(), number)).or_default();
         match (filename, parts.next(), parts.next()) {
             ("images", Some(image), None)
                 if valid_component(image) && files.images.len() < MAX_IMAGES =>
             {
-                files.images.insert(image, data);
+                files.images.insert(image.to_owned(), range);
             }
             (name, None, None)
                 if name.ends_with(".tex")
                     && files.tex.is_none()
-                    && data.len() <= MAX_TEXT_BYTES =>
+                    && range.length <= MAX_TEXT_BYTES =>
             {
-                files.tex = Some(data);
+                files.tex = Some(range);
             }
             (name, None, None)
                 if name.ends_with(".md")
                     && files.metadata.is_none()
-                    && data.len() <= MAX_TEXT_BYTES =>
+                    && range.length <= MAX_TEXT_BYTES =>
             {
-                files.metadata = Some(data);
+                files.metadata = Some(range);
             }
             _ => return Err(format!("unexpected_archive_file {name}")),
         }
@@ -95,10 +116,10 @@ pub(super) fn parse(entries: &[u8]) -> Result<Draft, String> {
     let mut draft = Draft {
         questions: Vec::new(),
         images: BTreeMap::new(),
+        image_file: tempfile::tempfile().map_err(|_| "archive_reader_unavailable")?,
     };
-    let mut image_bytes = 0;
     for ((source, number), files) in grouped {
-        let question = normalize(source, number, files, &mut draft.images, &mut image_bytes)
+        let question = normalize(&source, number, files, &mut input, &mut draft)
             .map_err(|error| format!("{source}/{number} · {error}"))?;
         draft.questions.push(question);
     }
@@ -108,12 +129,12 @@ pub(super) fn parse(entries: &[u8]) -> Result<Draft, String> {
 fn normalize(
     source: &str,
     number: i32,
-    files: Files<'_>,
-    images: &mut BTreeMap<String, PreparedImage>,
-    image_bytes: &mut usize,
+    files: Files,
+    input: &mut (impl Read + Seek),
+    draft: &mut Draft,
 ) -> Result<NewQuestion, String> {
-    let tex = text(files.tex).ok_or("missing_or_invalid_tex")?;
-    let metadata = text(files.metadata).ok_or("missing_or_invalid_markdown")?;
+    let tex = text(input, files.tex).ok_or("missing_or_invalid_tex")?;
+    let metadata = text(input, files.metadata).ok_or("missing_or_invalid_markdown")?;
     let json = metadata
         .trim()
         .strip_prefix("\x60\x60\x60json")
@@ -148,20 +169,30 @@ fn normalize(
         if let Some(saved) = named.get(name) {
             return Ok::<_, String>(String::clone(saved));
         }
-        let bytes = files
+        let range = files
             .images
             .get(name)
             .ok_or_else(|| format!("missing_image {name}"))?;
+        let bytes = range.read(input).map_err(|_| "invalid_archive")?;
         let image =
-            ImageStore::prepare_public(bytes).map_err(|_| format!("invalid_image {name}"))?;
+            ImageStore::prepare_public(&bytes).map_err(|_| format!("invalid_image {name}"))?;
         let saved = image.name.clone();
         named.insert(name.to_owned(), saved.clone());
-        if let std::collections::btree_map::Entry::Vacant(entry) = images.entry(saved.clone()) {
-            *image_bytes += image.data.len();
-            if *image_bytes > 32 * 1024 * 1024 {
+        if let std::collections::btree_map::Entry::Vacant(entry) = draft.images.entry(saved.clone())
+        {
+            let offset = draft
+                .image_file
+                .stream_position()
+                .map_err(|_| "archive_reader_unavailable")?;
+            let length = image.data.len();
+            if offset + length as u64 > MAX_EXPANDED as u64 {
                 return Err("expanded_archive_too_large".into());
             }
-            entry.insert(image);
+            draft
+                .image_file
+                .write_all(&image.data)
+                .map_err(|_| "archive_reader_unavailable")?;
+            entry.insert(FileRange { offset, length });
         }
         Ok(saved)
     };
@@ -183,10 +214,12 @@ fn normalize(
     .map_err(str::to_owned)
 }
 
-fn text(data: Option<&[u8]>) -> Option<&str> {
-    std::str::from_utf8(data?)
-        .ok()
-        .map(|text| text.trim_start_matches('\u{feff}'))
+fn text(input: &mut (impl Read + Seek), range: Option<FileRange>) -> Option<String> {
+    let mut data = range?.read(input).ok()?;
+    if data.starts_with(b"\xef\xbb\xbf") {
+        data.drain(..3);
+    }
+    String::from_utf8(data).ok()
 }
 
 fn valid_component(part: &str) -> bool {
@@ -198,12 +231,31 @@ fn valid_component(part: &str) -> bool {
         && !part.chars().any(char::is_control)
 }
 
-fn file(input: &[u8]) -> Option<(&str, &[u8], &[u8])> {
-    let (namelen, rest) = input.split_first_chunk::<4>()?;
-    let (length, rest) = rest.split_first_chunk::<4>()?;
-    let (name, rest) = rest.split_at_checked(u32::from_be_bytes(*namelen) as usize)?;
-    let (data, rest) = rest.split_at_checked(u32::from_be_bytes(*length) as usize)?;
-    Some((std::str::from_utf8(name).ok()?, data, rest))
+fn file(
+    input: &mut (impl Read + Seek),
+    file_end: u64,
+) -> std::io::Result<Option<(String, FileRange)>> {
+    let mut header = [0; 8];
+    if input.stream_position()? == file_end {
+        return Ok(None);
+    }
+    input.read_exact(&mut header)?;
+    let (name_len, length) = header.split_first_chunk::<4>().unwrap();
+    let name_len = u32::from_be_bytes(*name_len) as usize;
+    let length = u32::from_be_bytes(length.try_into().unwrap()) as usize;
+    let invalid = || std::io::Error::from(std::io::ErrorKind::InvalidData);
+    if name_len == 0 || name_len > 2048 || length > MAX_IMAGE_SIZE {
+        return Err(invalid());
+    }
+    let mut name = vec![0; name_len];
+    input.read_exact(&mut name)?;
+    let name = String::from_utf8(name).map_err(|_| invalid())?;
+    let offset = input.stream_position()?;
+    if offset + length as u64 > file_end {
+        return Err(invalid());
+    }
+    input.seek(SeekFrom::Start(offset + length as u64))?;
+    Ok(Some((name, FileRange { offset, length })))
 }
 
 #[cfg(test)]
@@ -244,15 +296,15 @@ mod tests {
             "模拟卷/2/images/a.png",
             &crate::images::test_png(),
         );
-        let parsed = parse(&input).unwrap();
+        let parsed = parse(std::io::Cursor::new(input)).unwrap();
         assert_eq!(parsed.questions[0].original_number, Some(2));
         assert_eq!(parsed.questions[1].original_number, Some(10));
         assert_eq!(parsed.questions[0].answer, "答 $2$。");
-        let saved = parsed.images.values().next().unwrap();
+        let saved = parsed.images.keys().next().unwrap();
         assert!(
             parsed.questions[0]
                 .stem
-                .contains(&format!("images/{}", saved.name))
+                .contains(&format!("images/{saved}"))
         );
         assert_eq!(parsed.images.len(), 1);
     }
@@ -261,7 +313,9 @@ mod tests {
     fn rejects_out_of_tree_paths_and_unsafe_or_missing_references() {
         let mut input = Vec::new();
         add(&mut input, "../1/question.tex", "题干".as_bytes());
-        assert!(matches!(parse(&input), Err(e) if e == "invalid_archive_path"));
+        assert!(
+            matches!(parse(std::io::Cursor::new(input)), Err(e) if e == "invalid_archive_path")
+        );
 
         let no_images = |_: &str| Err("missing_image".to_owned());
         assert!(

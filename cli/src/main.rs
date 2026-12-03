@@ -68,7 +68,10 @@ fn run() -> Result<()> {
             let auth = client.authorization()?;
             json(&client.upload_image(files::read_image(&file)?, auth)?)
         }
-        Command::Submit { file } => json(&client.submit(files::read_archive(&file)?)?),
+        Command::Submit { file } => {
+            let (archive, size) = files::open_archive(&file)?;
+            json(&client.submit(archive, size)?)
+        }
         Command::Submission { id } => json(&client.submission(&id)?),
         Command::Categories => json(&client.categories()?),
         Command::Tags => json(&client.tags()?),

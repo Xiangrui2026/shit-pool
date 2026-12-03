@@ -1,8 +1,8 @@
-use std::{env, time::Duration};
+use std::{env, fs::File, time::Duration};
 
 use reqwest::{
     Method, Url,
-    blocking::{Client, RequestBuilder},
+    blocking::{Body, Client, RequestBuilder},
     header::{CONTENT_TYPE, HeaderValue},
     redirect::Policy,
 };
@@ -175,12 +175,12 @@ impl Api {
         )
     }
 
-    pub(crate) fn submit(&self, data: Vec<u8>) -> Result<Value> {
+    pub(crate) fn submit(&self, archive: File, size: u64) -> Result<Value> {
         self.send(
             self.request(Method::POST, "api/submissions")?
-                .timeout(Duration::from_secs(55))
+                .timeout(Duration::from_secs(630))
                 .header(CONTENT_TYPE, "application/octet-stream")
-                .body(data),
+                .body(Body::sized(archive, size)),
         )
     }
 

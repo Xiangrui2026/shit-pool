@@ -12,7 +12,7 @@
       <a href="/submissions/投稿示例.zip" download>下载示例包</a>
     </div>
     <form (submit)="submit($event, archive)" class="archive-form">
-      <label for="submission-archive">选择压缩包 <span>ZIP、7z、RAR · 16 MiB 以内</span></label>
+      <label for="submission-archive">选择压缩包 <span>ZIP、7z、RAR · {{ maxUploadMib }} MiB 以内</span></label>
       <input #archive id="submission-archive" type="file" accept=".zip,.7z,.rar" [disabled]="uploading()" (change)="select(archive.files?.item(0) ?? null)" />
       @if (uploadError()) { <p class="error" role="alert">{{ uploadError() }}</p> }
       <div class="submit-action">
