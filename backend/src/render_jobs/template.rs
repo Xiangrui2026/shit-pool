@@ -83,7 +83,7 @@ fn ccho(snapshot: &Snapshot, artifact: Artifact) -> Result<PaperInput, &'static 
     let mut paper = format!(
         "\\documentclass[11pt,a4paper,fontset=fandol]{{ctexart}}\n\
          \\input{{profile.tex}}\n\\usepackage{{paper-core}}\n\
-         \\usepackage{{tikz}}\n\\usepackage[version=4]{{mhchem}}\n\
+         \\usepackage{{tikz,booktabs}}\n\\usepackage[version=4]{{mhchem}}\n\
          \\begin{{document}}\n\\PaperTitle{{{}}}{{}}\n\\PaperAnswerHeading\n",
         tex::escape_title(&snapshot.title),
     );
@@ -178,6 +178,7 @@ mod tests {
                 .unwrap();
             let source = std::str::from_utf8(&main.1).unwrap();
             assert!(source.contains(r"石库样卷 50\%"));
+            assert!(source.contains(r"\usepackage{tikz,booktabs}"));
             assert!(
                 source.find(r"\PaperSection{1}").unwrap()
                     < source.find(r"\PaperSection{2}").unwrap()

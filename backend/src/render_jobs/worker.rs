@@ -40,7 +40,7 @@ pub(crate) async fn run(
         if let Some(job) = repository::claim(&pool).await? {
             let result = render(&job.id, &job.snapshot.0, &images, &artifacts, &engine).await;
             if let Err(code) = result {
-                eprintln!("Render job failed: {code}");
+                eprintln!("Render job {} failed: {code}", job.id);
                 let artifacts = artifacts.clone();
                 let id = job.id.clone();
                 let _ = tokio::task::spawn_blocking(move || artifacts.remove(&id)).await;
@@ -172,10 +172,16 @@ impl ContainerEngine {
             ])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
+            .stderr(Stdio::piped())
             .kill_on_drop(true)
             .spawn()
             .map_err(|_| "render_engine_unavailable")?;
+        let stderr = child.stderr.take().ok_or("render_engine_unavailable")?;
+        let diagnostic = tokio::spawn(async move {
+            let mut data = Vec::new();
+            let _ = stderr.take(4096).read_to_end(&mut data).await;
+            data
+        });
         let mut stdin = child.stdin.take().ok_or("render_engine_unavailable")?;
         let mut stdout = child
             .stdout
@@ -216,6 +222,24 @@ impl ContainerEngine {
                         .status(),
                 )
                 .await;
+                if let Ok(Ok(data)) = timeout(Duration::from_secs(2), diagnostic).await {
+                    let diagnostic = String::from_utf8_lossy(&data);
+                    for category in [
+                        "undefined_control_sequence",
+                        "missing_tex_file",
+                        "tex_compile_error",
+                        "missing_character",
+                        "overfull_box",
+                    ] {
+                        if diagnostic
+                            .lines()
+                            .any(|line| line == format!("diagnostic:{category}"))
+                        {
+                            eprintln!("Render job {id} {}: {category}", artifact.name());
+                            break;
+                        }
+                    }
+                }
                 match error {
                     Err(_) => Err("render_timeout"),
                     Ok(Err(error)) if error.kind() == io::ErrorKind::FileTooLarge => {

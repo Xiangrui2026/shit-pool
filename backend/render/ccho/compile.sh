@@ -10,11 +10,28 @@ esac
 cat > /tmp/input.zip
 unzip -q /tmp/input.zip
 rm /tmp/input.zip
+report_failure() {
+    if grep -q 'Undefined control sequence' /tmp/compile.log 2>/dev/null; then
+        echo 'diagnostic:undefined_control_sequence' >&2
+    elif grep -q 'File .* not found' /tmp/compile.log 2>/dev/null; then
+        echo 'diagnostic:missing_tex_file' >&2
+    else
+        echo 'diagnostic:tex_compile_error' >&2
+    fi
+}
 for pass in 1 2; do
     xelatex -no-shell-escape -interaction=nonstopmode -halt-on-error \
-        -jobname="$1" "$1.tex" >> /tmp/compile.log 2>&1
+        -jobname="$1" "$1.tex" >> /tmp/compile.log 2>&1 || {
+            report_failure
+            exit 1
+        }
 done
-if grep -Eq 'Missing character:|Overfull .box' "$1.log"; then
+if grep -q 'Missing character:' "$1.log"; then
+    echo 'diagnostic:missing_character' >&2
+    exit 1
+fi
+if grep -Eq 'Overfull .box' "$1.log"; then
+    echo 'diagnostic:overfull_box' >&2
     exit 1
 fi
 cat "$1.pdf"
