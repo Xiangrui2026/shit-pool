@@ -83,7 +83,7 @@ fn ccho(snapshot: &Snapshot, artifact: Artifact) -> Result<PaperInput, &'static 
     let mut paper = format!(
         "\\documentclass[11pt,a4paper,fontset=fandol]{{ctexart}}\n\
          \\input{{profile.tex}}\n\\usepackage{{paper-core}}\n\
-         \\IfFontExistsTF{{Noto Serif CJK SC}}{{\\setCJKmainfont[AutoFakeBold=2]{{Noto Serif CJK SC}}}}{{}}\n\
+         \\IfFileExists{{/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc}}{{\\setCJKmainfont[Path=/usr/share/fonts/opentype/noto/,Extension=.ttc,AutoFakeBold=2]{{NotoSerifCJK-Regular}}}}{{}}\n\
          \\usepackage{{tikz,booktabs,adjustbox,mathtools,diagbox,esint,siunitx,chemfig,textcomp}}\n\\usepackage[version=4]{{mhchem}}\n\
          \\begin{{document}}\n\\sloppy\\emergencystretch=3em\n\\PaperTitle{{{}}}{{}}\n\\PaperAnswerHeading\n",
         tex::escape_title(&snapshot.title),
@@ -180,7 +180,7 @@ mod tests {
             let source = std::str::from_utf8(&main.1).unwrap();
             assert!(source.contains(r"石库样卷 50\%"));
             assert!(source.contains(r"\usepackage{tikz,booktabs,adjustbox,mathtools,diagbox,esint,siunitx,chemfig,textcomp}"));
-            assert!(source.contains(r"\IfFontExistsTF{Noto Serif CJK SC}"));
+            assert!(source.contains(r"\IfFileExists{/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc}"));
             assert!(
                 source.find(r"\PaperSection{1}").unwrap()
                     < source.find(r"\PaperSection{2}").unwrap()
