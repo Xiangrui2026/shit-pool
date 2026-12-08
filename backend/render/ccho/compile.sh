@@ -10,6 +10,7 @@ esac
 cat > /tmp/input.zip
 unzip -q /tmp/input.zip
 rm /tmp/input.zip
+ln -s /usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc ./NotoSerifCJK-Regular.ttc
 report_failure() {
     # Emit only the TeX error category and source line. Question text stays out of logs.
     sed -n '/^! /{s/^! /tex-error:/;p;q;}' /tmp/compile.log >&2 || true
