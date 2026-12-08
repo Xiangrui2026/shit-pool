@@ -164,7 +164,7 @@ jobs:
             base64 --decode | curl --fail --silent --show-error --header "$auth" \
               --header 'Content-Type: application/octet-stream' --data-binary @- "$base/api/images" | jq -er '.path')"
           question="$(jq -nc --arg image "$image" \
-            '{category:"CI",source:"CI",stem:("Compute $1+1$.\n\n\\includegraphics[width=1cm]{" + $image + "}"),answer:"$2$."}')"
+            '{category:"CI",source:"CI",stem:("Compute $1+1$. 膜\n\n\\includegraphics[width=1cm]{" + $image + "}"),answer:"$2$."}')"
           phase="check admin authentication and create the test question"
           status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
             --header 'Content-Type: application/json' --data "$question" "$base/api/questions")"

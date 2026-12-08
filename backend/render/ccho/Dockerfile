@@ -2,7 +2,7 @@ FROM debian:bookworm-slim
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        fonts-texgyre texlive-xetex texlive-lang-chinese texlive-fonts-recommended \
+        fonts-texgyre fonts-noto-cjk texlive-xetex texlive-lang-chinese texlive-fonts-recommended \
         texlive-fonts-extra texlive-science texlive-pictures texlive-plain-generic unzip \
     && rm -rf /var/lib/apt/lists/*
 
