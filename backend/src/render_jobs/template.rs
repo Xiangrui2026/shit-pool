@@ -83,8 +83,8 @@ fn ccho(snapshot: &Snapshot, artifact: Artifact) -> Result<PaperInput, &'static 
     let mut paper = format!(
         "\\documentclass[11pt,a4paper,fontset=fandol]{{ctexart}}\n\
          \\input{{profile.tex}}\n\\usepackage{{paper-core}}\n\
-         \\usepackage{{tikz,booktabs}}\n\\usepackage[version=4]{{mhchem}}\n\
-         \\begin{{document}}\n\\PaperTitle{{{}}}{{}}\n\\PaperAnswerHeading\n",
+         \\usepackage{{tikz,booktabs,adjustbox}}\n\\usepackage[version=4]{{mhchem}}\n\
+         \\begin{{document}}\n\\sloppy\\emergencystretch=3em\n\\PaperTitle{{{}}}{{}}\n\\PaperAnswerHeading\n",
         tex::escape_title(&snapshot.title),
     );
     let answers = matches!(artifact, Artifact::Answers);
@@ -178,7 +178,7 @@ mod tests {
                 .unwrap();
             let source = std::str::from_utf8(&main.1).unwrap();
             assert!(source.contains(r"石库样卷 50\%"));
-            assert!(source.contains(r"\usepackage{tikz,booktabs}"));
+            assert!(source.contains(r"\usepackage{tikz,booktabs,adjustbox}"));
             assert!(
                 source.find(r"\PaperSection{1}").unwrap()
                     < source.find(r"\PaperSection{2}").unwrap()
@@ -228,6 +228,9 @@ mod tests {
         snapshot.questions[0].stem.push_str(&format!(
             "\n\n\\includegraphics[width=2cm]{{images/{image}}}",
         ));
+        snapshot.questions[0].stem.push_str(
+            "\n\\begin{adjustbox}{max width=\\linewidth}\\begin{tabular}{cc}a&b\\\\c&d\\end{tabular}\\end{adjustbox}",
+        );
         let output =
             tempfile::tempdir_in(Path::new(env!("CARGO_MANIFEST_DIR")).join("target")).unwrap();
         for artifact in [Artifact::Questions, Artifact::Answers] {

@@ -11,6 +11,9 @@ cat > /tmp/input.zip
 unzip -q /tmp/input.zip
 rm /tmp/input.zip
 report_failure() {
+    # Emit only the TeX error category and source line. Question text stays out of logs.
+    sed -n '/^! /{s/^! /tex-error:/;p;q;}' /tmp/compile.log >&2 || true
+    sed -n '/^l\.[0-9][0-9]* /{s/^l\.\([0-9][0-9]*\) .*/tex-line:\1/;p;q;}' /tmp/compile.log >&2 || true
     if grep -q 'Undefined control sequence' /tmp/compile.log 2>/dev/null; then
         echo 'diagnostic:undefined_control_sequence' >&2
     elif grep -q 'File .* not found' /tmp/compile.log 2>/dev/null; then

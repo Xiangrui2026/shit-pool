@@ -224,6 +224,20 @@ impl ContainerEngine {
                 .await;
                 if let Ok(Ok(data)) = timeout(Duration::from_secs(2), diagnostic).await {
                     let diagnostic = String::from_utf8_lossy(&data);
+                    for line in diagnostic.lines() {
+                        if let Some(error) = line.strip_prefix("tex-error:") {
+                            let safe = error.trim();
+                            if safe.len() <= 160
+                                && safe.chars().all(|ch| ch.is_ascii_graphic() || ch == ' ')
+                            {
+                                eprintln!("Render job {id} {} TeX error: {safe}", artifact.name());
+                            }
+                        } else if let Some(number) = line.strip_prefix("tex-line:") {
+                            if !number.is_empty() && number.bytes().all(|ch| ch.is_ascii_digit()) {
+                                eprintln!("Render job {id} {} TeX line: {number}", artifact.name());
+                            }
+                        }
+                    }
                     for category in [
                         "undefined_control_sequence",
                         "missing_tex_file",
