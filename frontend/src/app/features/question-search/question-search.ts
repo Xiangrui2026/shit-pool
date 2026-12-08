@@ -6,6 +6,8 @@ import { QueryFilters, Question, QuestionsApi } from '../../core/api/questions-a
 import { positiveRouteNumber } from '../../core/routing/route-number';
 import { LatexContent } from '../../shared/latex/latex-content';
 import { QuestionRating } from '../../shared/question-rating/question-rating';
+import { PAPER_LIMIT } from '../../core/api/paper-drafts-api';
+import { DraftPicker } from '../compose/draft-picker';
 import { FavoritePicker } from '../favorites/favorite-picker';
 import { QuestionFilters } from './question-filters';
 
@@ -13,7 +15,7 @@ type ResultState = 'loading' | 'ready' | 'error';
 
 @Component({
   selector: 'app-question-search',
-  imports: [QuestionFilters, LatexContent, RouterLink, QuestionRating, FavoritePicker],
+  imports: [QuestionFilters, LatexContent, RouterLink, QuestionRating, FavoritePicker, DraftPicker],
   templateUrl: './question-search.html',
   styleUrl: './question-search.css',
 })
@@ -45,6 +47,22 @@ export class QuestionSearch {
   });
   private readonly resultsHeading = viewChild.required<ElementRef<HTMLElement>>('resultsHeading');
   private requestId = 0;
+
+  protected readonly filteredQuestionIds = async (): Promise<number[]> => {
+    const filters = this.filters();
+    const expected = this.total();
+    if (expected > PAPER_LIMIT) throw new Error(`筛选结果超过每份草稿的 ${PAPER_LIMIT} 题上限，请缩小筛选条件。`);
+    const first = await this.api.search(filters, 1);
+    if (first.total > PAPER_LIMIT) throw new Error(`筛选结果超过每份草稿的 ${PAPER_LIMIT} 题上限，请缩小筛选条件。`);
+    const ids = first.items.map((item) => item.id);
+    const pages = Math.ceil(first.total / first.page_size);
+    for (let page = 2; page <= pages; page++) {
+      const result = await this.api.search(filters, page);
+      ids.push(...result.items.map((item) => item.id));
+    }
+    if (new Set(ids).size !== first.total) throw new Error('筛选结果已变化，请重新检索后再加入。');
+    return ids;
+  };
 
   constructor() {
     effect(() => { void this.runSearch(positiveRouteNumber(this.params().get('page')) ?? 1); });

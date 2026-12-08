@@ -1,5 +1,5 @@
 <button class="trigger" type="button" aria-haspopup="dialog" (click)="open()">
-  {{ source() === undefined ? '加入组卷' : '整套加入组卷' }}
+  {{ label() ?? (source() === undefined ? '加入组卷' : '整套加入组卷') }}
 </button>
 @if (joined(); as draft) {
   <span class="notice" role="status">已加入 <a routerLink="/compose" [queryParams]="{ draft: draft.id }">{{ draft.title || '未命名草稿' }}</a></span>
@@ -14,9 +14,9 @@
       </button>
     </header>
     <div class="body">
-      @if (questionIds().length <= limit) {
-        @if (loading()) {
-          <p role="status">正在读取草稿…</p>
+      @if (selectionCount() <= limit && !preparationFailed()) {
+        @if (preparing() || loading()) {
+          <p role="status">{{ preparing() ? '正在汇总题目…' : '正在读取草稿…' }}</p>
         } @else if (auth.state() === 'signed-out') {
           <a [href]="loginUrl()">登录后加入组卷</a>
         } @else if (auth.state() === 'unavailable') {
@@ -44,6 +44,9 @@
             <button class="new" type="button" [disabled]="saving()" (click)="creating.set(true)">＋ 新建草稿</button>
           }
         }
+      }
+      @if (selectionCount() > 0 && selectionCount() <= limit && !preparing() && !error()) {
+        <p class="selection-count">本次选择 {{ selectionCount() }} 道题</p>
       }
       @if (saving()) { <p role="status">正在保存…</p> }
       @if (error()) { <p class="error" role="alert">{{ error() }}</p> }

@@ -18,11 +18,16 @@ export class DraftPicker {
   private readonly lifecycle = inject(DestroyRef);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('picker');
   readonly questionIds = input.required<readonly number[]>();
+  readonly loadQuestionIds = input<() => Promise<readonly number[]>>();
+  readonly label = input<string>();
   readonly source = input<string>();
   private selection: readonly number[] = [];
   private sourceTitle: string | undefined;
   protected readonly drafts = signal<DraftSummary[]>([]);
   protected readonly loading = signal(false);
+  protected readonly preparing = signal(false);
+  protected readonly preparationFailed = signal(false);
+  protected readonly selectionCount = signal(0);
   protected readonly saving = signal(false);
   protected readonly creating = signal(false);
   protected readonly error = signal('');
@@ -30,17 +35,41 @@ export class DraftPicker {
   protected readonly initialTitle = signal('');
   protected readonly limit = PAPER_LIMIT;
 
-  protected open(): void {
-    if (this.saving() || this.loading()) return;
+  protected async open(): Promise<void> {
+    if (this.saving() || this.loading() || this.preparing()) return;
     this.selection = this.questionIds();
+    this.selectionCount.set(this.selection.length);
     this.sourceTitle = this.source() === undefined ? undefined : Array.from(this.source() ?? '').slice(0, 120).join('');
     this.initialTitle.set(this.sourceTitle ?? '');
     this.creating.set(false);
+    this.preparationFailed.set(false);
     this.error.set('');
     this.dialog().nativeElement.showModal();
+    const loader = this.loadQuestionIds();
+    if (loader) {
+      this.preparing.set(true);
+      try {
+        this.selection = [...new Set(await loader())];
+        if (this.lifecycle.destroyed || !this.dialog().nativeElement.open) return;
+        this.selectionCount.set(this.selection.length);
+        if (!this.selection.length) {
+          this.preparationFailed.set(true);
+          this.error.set('当前范围没有可加入的题目。');
+          return;
+        }
+      } catch (error) {
+        if (!this.lifecycle.destroyed && this.dialog().nativeElement.open) {
+          this.preparationFailed.set(true);
+          this.error.set(error instanceof Error ? error.message : '读取题目失败，请重试。');
+        }
+        return;
+      } finally {
+        this.preparing.set(false);
+      }
+    }
     if (this.selection.length > PAPER_LIMIT) {
       this.drafts.set([]);
-      this.error.set(`这套试卷超过每份草稿的 ${PAPER_LIMIT} 题上限，请逐题加入。`);
+      this.error.set(`所选范围超过每份草稿的 ${PAPER_LIMIT} 题上限，请缩小筛选或逐题加入。`);
     } else if (this.auth.state() !== 'signed-out') {
       void this.load();
     }

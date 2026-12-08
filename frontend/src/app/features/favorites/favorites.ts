@@ -6,6 +6,7 @@ import { FavoriteFolder, FavoritesApi, SavedQuestion } from '../../core/api/favo
 import { SiteAuth } from '../../core/api/site-auth';
 import { positiveRouteNumber } from '../../core/routing/route-number';
 import { LatexContent } from '../../shared/latex/latex-content';
+import { PAPER_LIMIT } from '../../core/api/paper-drafts-api';
 import { DraftPicker } from '../compose/draft-picker';
 import { folderTree } from './folder-tree';
 
@@ -33,6 +34,21 @@ export class Favorites {
   protected readonly editor = signal<'root' | 'child' | 'rename' | null>(null);
   protected readonly error = signal('');
   private questionRequest = 0;
+
+  protected readonly folderQuestionIds = async (): Promise<number[]> => {
+    const folder = this.folder();
+    if (!folder) throw new Error('请先选择收藏夹。');
+    const ids: number[] = [];
+    let page = 1;
+    let hasNext = true;
+    while (hasNext) {
+      const result = await this.api.questions(folder.id, page++);
+      ids.push(...result.items.filter((item) => item.stem !== null).map((item) => item.id));
+      if (ids.length > PAPER_LIMIT) throw new Error(`此收藏夹超过每份草稿的 ${PAPER_LIMIT} 题上限，请逐题加入。`);
+      hasNext = result.has_next;
+    }
+    return ids;
+  };
 
   constructor() {
     effect(() => {

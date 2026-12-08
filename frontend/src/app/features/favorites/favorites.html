@@ -33,6 +33,7 @@
           <div class="panel-heading">
             <h2>{{ selected.name }}</h2>
             <div class="tools">
+              <app-draft-picker [questionIds]="[]" [loadQuestionIds]="folderQuestionIds" [source]="selected.name" label="当前目录全部加入组卷" />
               <button type="button" [disabled]="busy()" (click)="editor.set('child')">新建子目录</button>
               @if (!selected.fixed) {
                 <button type="button" [disabled]="busy()" (click)="editor.set('rename')">重命名</button>

@@ -31,6 +31,8 @@ h1 { margin: 8px 0 5px; font-size: clamp(30px, 4.2vw, 47px); line-height: 1.16; 
 .surface { border: 1px solid var(--line); border-radius: 13px; background: var(--surface); }
 .section-heading, .question-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .section-heading { justify-content: space-between; }
+.result-tools, .question-card-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.result-tools { justify-content: flex-end; }
 .overline { color: #715bb0; }
 h2 { margin: 4px 0 0; font-size: 20px; }
 .outline { min-height: 38px; border: 1px solid transparent; border-radius: 8px; padding: 0 16px; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }

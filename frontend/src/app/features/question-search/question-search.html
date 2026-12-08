@@ -12,9 +12,14 @@
       <div class="section-heading">
         <div><p class="overline">SEARCH RESULTS</p><h2 id="results-title" #resultsHeading tabindex="-1">检索结果</h2></div>
         @if (resultState() === 'ready') {
-          <span class="count" aria-live="polite">
-            共 {{ total() }} 道题 @if (total()) { · 第 {{ page() }} / {{ pageCount() }} 页 }
-          </span>
+          <div class="result-tools">
+            <span class="count" aria-live="polite">
+              共 {{ total() }} 道题 @if (total()) { · 第 {{ page() }} / {{ pageCount() }} 页 }
+            </span>
+            @if (total()) {
+              <app-draft-picker [questionIds]="[]" [loadQuestionIds]="filteredQuestionIds" label="筛选结果全部加入组卷" />
+            }
+          </div>
         }
       </div>
 
@@ -65,6 +70,7 @@
             </a>
             <div class="question-card-tools">
               <app-question-rating [questionId]="item.id" [score]="item.score" />
+              <app-draft-picker [questionIds]="[item.id]" />
               <app-favorite-picker [questionId]="item.id" />
             </div>
           </footer>
