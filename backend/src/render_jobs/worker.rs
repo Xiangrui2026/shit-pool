@@ -236,6 +236,13 @@ impl ContainerEngine {
                             if !number.is_empty() && number.bytes().all(|ch| ch.is_ascii_digit()) {
                                 eprintln!("Render job {id} {} TeX line: {number}", artifact.name());
                             }
+                        } else if let Some(codepoint) = line.strip_prefix("missing-glyph:U+") {
+                            if !codepoint.is_empty()
+                                && codepoint.len() <= 6
+                                && codepoint.bytes().all(|ch| ch.is_ascii_hexdigit())
+                            {
+                                eprintln!("Render job {id} {} missing glyph: U+{codepoint}", artifact.name());
+                            }
                         }
                     }
                     for category in [

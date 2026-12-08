@@ -30,6 +30,7 @@ for pass in 1 2; do
         }
 done
 if grep -q 'Missing character:' "$1.log"; then
+    sed -n 's/^Missing character:.*(U+\([0-9A-Fa-f][0-9A-Fa-f]*\)).*/missing-glyph:U+\1/p' "$1.log" | sort -u | head -20 >&2
     echo 'diagnostic:missing_character' >&2
     exit 1
 fi
