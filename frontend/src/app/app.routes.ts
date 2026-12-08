@@ -71,6 +71,7 @@ export const routes: Routes = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'questions' },
       { path: 'questions', loadComponent: () => import('./features/admin/questions-admin').then((module) => module.QuestionsAdmin) },
+      { path: 'categories', title: '分类管理 · SHIT-Pool 石库', loadComponent: () => import('./features/admin/categories-admin').then((module) => module.CategoriesAdmin) },
       { path: 'contributions', title: '贡献解答 · SHIT-Pool 石库', loadComponent: () => import('./features/admin/contributions-admin').then((module) => module.ContributionsAdmin) },
       { path: 'submissions', title: '投稿审核 · SHIT-Pool 石库', loadComponent: () => import('./features/admin/submissions-admin').then((module) => module.SubmissionsAdmin) },
       { path: 'boards', loadComponent: () => import('./features/admin/forum-boards-admin').then((module) => module.ForumBoardsAdmin) },

@@ -43,6 +43,7 @@ compose() {
         --env-file "$deployment/.env.production" -f "$compose_file" "$@"
 }
 compose config --quiet
+docker image prune --all --force >/dev/null
 compose pull --quiet
 compose up --detach --wait --wait-timeout 120
 
@@ -51,8 +52,4 @@ printf '%s\n' "$revision" > "$staged"
 mv -fT -- "$staged" "$deployment/current"
 echo "Deployed $revision"
 
-if [[ $previous =~ ^[0-9a-f]{40}$ ]]; then
-    for component in web api worker ccho; do
-        docker image rm "$registry-$component:$previous" >/dev/null || true
-    done
-fi
+docker image prune --all --force >/dev/null

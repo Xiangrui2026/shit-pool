@@ -212,6 +212,17 @@ jobs:
           owner_request "$avatar_url" --output "$RUNNER_TEMP/avatar.png"
           test "$(od -An -N8 -tx1 "$RUNNER_TEMP/avatar.png" | tr -d ' \n')" = '89504e470d0a1a0a'
 
+          phase="create, rename, and delete an empty question category"
+          categories_url="$base/api/admin/categories"
+          test "$(http_code "$categories_url")" = 401
+          test "$(http_code --cookie "$other_cookie" "$categories_url")" = 403
+          category_id="$(owner_request --header 'Content-Type: application/json' --data '{"name":"CI 分类"}' "$categories_url" | jq -er '.id')"
+          owner_request --request PATCH --header 'Content-Type: application/json' --data '{"name":"CI 分类改名"}' "$categories_url/$category_id" |
+            jq -e --argjson id "$category_id" '.id == $id and .name == "CI 分类改名" and .question_count == 0'
+          owner_request "$categories_url" | jq -e --argjson id "$category_id" 'any(.[]; .id == $id and .name == "CI 分类改名")'
+          owner_request --request DELETE "$categories_url/$category_id"
+          owner_request "$categories_url" | jq -e --argjson id "$category_id" 'all(.[]; .id != $id)'
+
           phase="manage a question and its independent solutions in the browser API"
           admin_url="$base/api/admin/questions"
           test "$(http_code --cookie "$other_cookie" --header "Origin: $base" --header 'Content-Type: application/json' --data "$question" "$admin_url")" = 403

@@ -1,6 +1,6 @@
 :host { display: block; min-width: 0; margin-top: 19px; container-type: inline-size; }
-.discovery { display: grid; grid-template-columns: clamp(155px, 20%, 224px) minmax(0, 1fr); gap: clamp(12px, 2vw, 24px); align-items: start; }
-app-category-sidebar { position: sticky; top: 15px; }
+.discovery { display: grid; grid-template-columns: clamp(250px, 28%, 340px) minmax(0, 1fr); gap: clamp(12px, 2vw, 24px); align-items: start; }
+app-category-sidebar { min-width: 0; }
 .query-column, .keyword { min-width: 0; }
 .filter-panel { padding: clamp(15px, 2.25vw, 23px); border: 1px solid var(--line); border-radius: 13px; background: var(--surface); box-shadow: 0 5px 18px #22162906; }
 .filter-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
@@ -18,7 +18,7 @@ h2 { margin: 0; font-size: 19px; }
 .primary { min-height: 44px; border: 0; border-radius: 8px; padding-inline: clamp(14px, 3vw, 28px); background: #6840bd; color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; }
 .primary:hover { background: #56329f; }
 app-tag-filter { padding-top: 13px; border-top: 1px solid var(--line); }
-@container (max-width: 585px) {
+@container (max-width: 720px) {
   .discovery { grid-template-columns: minmax(0, 1fr); }
   app-category-sidebar { position: static; }
 }

@@ -1,0 +1,39 @@
+<header class="heading">
+  <div><p class="eyebrow">QUESTION CATEGORIES</p><h2>题目分类</h2><p>重命名会同步影响该分类下的题目；仅空分类可删除。</p></div>
+  <button class="primary" type="button" [disabled]="busy()" (click)="start('new')">新建分类</button>
+</header>
+
+@if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+
+@if (editing(); as entry) {
+  <form class="editor" (submit)="save($event, categoryName.value)">
+    <label>{{ entry === 'new' ? '新建分类' : '重命名分类' }}
+      <input #categoryName type="text" required maxlength="120" [value]="entry === 'new' ? '' : entry.name" placeholder="例如：数学-分析学" />
+    </label>
+    <div class="actions"><button class="primary" type="submit" [disabled]="busy()">{{ busy() ? '保存中…' : '保存' }}</button><button type="button" [disabled]="busy()" (click)="editing.set(null)">取消</button></div>
+  </form>
+}
+
+<label class="search">筛选分类<input #search type="search" placeholder="输入分类名" [value]="query()" (input)="query.set(search.value)" /></label>
+
+@if (loading()) {
+  <p class="status" role="status">正在读取分类…</p>
+} @else {
+  <ul class="categories">
+    @for (item of visible(); track item.id) {
+      <li>
+        <div class="identity"><strong>{{ item.name }}</strong><span>{{ item.question_count }} 道公开题目 · ID {{ item.id }}</span></div>
+        <div class="actions">
+          <button type="button" [disabled]="busy()" (click)="start(item)">重命名</button>
+          @if (deleting() === item.id) {
+            <span class="confirm">确认删除？</span>
+            <button class="danger" type="button" [disabled]="busy()" (click)="remove(item)">确认</button>
+            <button type="button" [disabled]="busy()" (click)="deleting.set(null)">取消</button>
+          } @else {
+            <button class="danger" type="button" [disabled]="busy()" (click)="deleting.set(item.id)">删除</button>
+          }
+        </div>
+      </li>
+    } @empty { <li class="empty">{{ query() ? '没有匹配的分类。' : '暂无分类。' }}</li> }
+  </ul>
+}

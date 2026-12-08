@@ -15,6 +15,17 @@ pub(crate) async fn categories(pool: &PgPool) -> Result<Vec<Category>, sqlx::Err
     .await
 }
 
+pub(crate) async fn category(pool: &PgPool, id: i32) -> Result<Option<Category>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT c.id, c.name, count(q.id) AS question_count
+         FROM categories AS c LEFT JOIN questions AS q ON q.category_id = c.id AND q.deleted_at IS NULL
+         WHERE c.id = $1 GROUP BY c.id, c.name",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await
+}
+
 pub(crate) async fn tags(pool: &PgPool) -> Result<Vec<Tag>, sqlx::Error> {
     sqlx::query_as(
         "SELECT split.name, count(*) AS question_count

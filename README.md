@@ -98,7 +98,7 @@ sudo systemctl enable --now shit-pool-deploy.timer
 sudo systemctl start shit-pool-deploy.service
 ```
 
-定时器每两分钟检查一次已发布版本。部署脚本校验对应提交的 Compose 文件，先拉齐镜像，再重建容器，通过健康检查后将版本写入 `/opt/shit-pool/current`。用 `journalctl -u shit-pool-deploy.service` 查看结果。版本确认后会清理 VPS 上上一个版本的石库镜像标签，旧版仍可从 GHCR 重新拉取。GitHub Actions 使用自动提供的 `GITHUB_TOKEN`，VPS 凭据由服务器自行保存。
+定时器每两分钟检查一次已发布版本。部署脚本校验对应提交的 Compose 文件，先清理未被容器使用的旧镜像、拉齐新镜像，再重建容器；通过健康检查并写入 `/opt/shit-pool/current` 后再次清理未使用镜像。运行中的镜像和数据卷保留，旧版镜像可从 GHCR 重新拉取。用 `journalctl -u shit-pool-deploy.service` 查看结果。GitHub Actions 使用自动提供的 `GITHUB_TOKEN`，VPS 凭据由服务器自行保存。
 
 只有受信任的 worker 挂载 Docker socket。访问 rootful Docker socket 等同于掌握宿主机高权限；不要把它挂给 Web、API 或 XeLaTeX 容器，也不要公开 Docker API。实际编译在禁网、只读根文件系统的非特权容器里，一次只跑一份，限制为 0.75 核、512 MiB，不挂载宿主目录或凭据。在 1 核 1 GB VPS 上应先用实际试卷验证耗时和内存余量，避免暴露不限量的匿名提交；应用已有队列容量和每日总量上限，公开使用时建议再配置按来源限流。若使用 Rootless Docker，确认 Linux cgroup v2、systemd 与 CPU、内存和进程数限制实际生效。
 

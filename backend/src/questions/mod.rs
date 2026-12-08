@@ -1,5 +1,6 @@
 pub(crate) mod contribution_latex;
 pub(crate) mod contributions;
+pub(crate) mod category_admin;
 mod rating;
 mod repository;
 mod solutions;

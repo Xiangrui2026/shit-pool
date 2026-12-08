@@ -1,4 +1,5 @@
 mod papers;
+mod category_admin;
 mod rating;
 mod solutions;
 
@@ -65,6 +66,8 @@ pub(super) fn browser_admin_routes() -> Router<AppState> {
             route_get(|| async { StatusCode::NO_CONTENT }),
         )
         .route("/api/admin/questions", route_get(search).post(create))
+        .route("/api/admin/categories", route_get(categories).post(category_admin::create))
+        .route("/api/admin/categories/{id}", route_patch(category_admin::rename).delete(category_admin::delete))
         .route(
             "/api/admin/questions/{id}",
             route_get(get).patch(update).delete(delete),
