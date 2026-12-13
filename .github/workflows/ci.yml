@@ -435,10 +435,10 @@ jobs:
           test "$(http_code --cookie "$other_cookie" --header "Origin: $base" --header 'Content-Type: application/json' --data "$draft_render" "$drafts/$first_draft/render")" = 404
           test "$(http_code --cookie "$cookie" --header "Origin: $base" --header 'Content-Type: application/json' --data '{"version":1,"title":"stale"}' "$drafts/$first_draft/render")" = 409
           queued="$(owner_request --header 'Content-Type: application/json' --data "$draft_render" "$drafts/$first_draft/render")"
-          jq -e '.draft.title == "CChO 排版检查" and (.draft.items | length == 0)' <<< "$queued"
+          jq -e --argjson id "$id" '.draft.title == "CChO 排版检查" and (.draft.items | length == 1) and .draft.items[0].id == $id and .draft.version == 2' <<< "$queued"
           job="$(jq -er '.job.id | select(test("^[0-9a-f]{32}$"))' <<< "$queued")"
           owner_request "$drafts/$second_draft" | jq -e --argjson id "$id" '.title == "保留这份草稿" and .items[0].id == $id'
-          test "$(http_code --cookie "$cookie" --header "Origin: $base" --header 'Content-Type: application/json' --data "$draft_render" "$drafts/$first_draft/render")" = 409
+          owner_request "$drafts/$first_draft" | jq -e --argjson id "$id" '.version == 2 and .items[0].id == $id'
           url="$base/api/render-jobs/$job"
           owner_request "$base/api/render-jobs" | jq -e --arg id "$job" '.items | any(.id == $id and .title == "CChO 排版检查")'
           curl --fail --silent --show-error --cookie "$other_cookie" "$base/api/render-jobs" | jq -e '.items | length == 0'
@@ -490,6 +490,9 @@ jobs:
           test "$status" = completed
           owner_request "$retry_url/files/questions" --output "$file"
           test "$(head -c 5 "$file")" = '%PDF-'
+          phase="reuse the retained draft"
+          repeated="$(owner_request --header 'Content-Type: application/json' --data "$draft_render" "$drafts/$first_draft/render")"
+          jq -e --argjson id "$id" --arg job "$job" '.draft.version == 2 and .draft.items[0].id == $id and .job.id != $job' <<< "$repeated"
           curl --fail --silent --show-error --cookie "$cookie" --header "Origin: $base" \
             --request POST "$base/api/auth/logout"
           curl --fail --silent --show-error --cookie "$cookie" "$base/api/auth/session" |

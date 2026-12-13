@@ -83,7 +83,7 @@
           <button type="button" [disabled]="busy()" (click)="confirmDelete.set(false)">取消</button>
         </div>
       }
-      <p class="hint">提交后清空本份草稿的选题。其他草稿可继续编辑。</p>
+      <p class="hint">提交排版后，草稿的名称和选题仍会保留，可继续编辑或再次排版。</p>
     </form>
   } @else if (!loading() && !error() && !editingNew()) {
     <div class="empty"><strong>还没有组卷草稿</strong><p>新建一份草稿后即可开始选题。</p></div>

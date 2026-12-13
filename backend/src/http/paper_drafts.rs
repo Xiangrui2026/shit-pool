@@ -198,14 +198,13 @@ async fn render(
     let job = render_jobs::enqueue_in(&mut tx, &id, snapshot, &account)
         .await?
         .ok_or_else(render_http::queue_full)?;
-    let cleared = paper_drafts::update(&mut tx, &row, &title, &[]).await?;
-    tx.commit().await?;
-    let draft = Draft {
-        id: cleared.id,
-        title: cleared.title,
-        version: cleared.version,
-        items: Vec::new(),
+    let row = if title == row.title {
+        row
+    } else {
+        paper_drafts::update(&mut tx, &row, &title, &row.question_ids).await?
     };
+    let draft = paper_drafts::detail(&mut tx, row).await?;
+    tx.commit().await?;
     Ok((StatusCode::ACCEPTED, Json(RenderedDraft { job, draft })))
 }
 
